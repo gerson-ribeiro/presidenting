@@ -1,0 +1,495 @@
+import { useCallback } from 'react';
+import { useAppDispatch, useAppSelector } from '@/Core/Hooks/useRedux';
+import {
+  setSpeed,
+  setActiveTab,
+  setSelectedEmployeeId,
+  addNotification,
+  setWorkshift,
+  setUrgentAlert,
+  setActiveDialogue,
+} from '@/Core/Redux/slices/gameSlice';
+import {
+  buyWorkstation,
+  repairWorkstation,
+  assignWorkstation,
+  produceStock,
+  assignDepartmentLeader,
+  toggleDelegationDirective,
+} from '@/Core/Redux/slices/companySlice';
+import {
+  addExpense,
+  addRevenue,
+  payLoanInstallment,
+} from '@/Core/Redux/slices/financeSlice';
+import {
+  hireEmployee,
+  fireEmployee,
+  promoteEmployee,
+  assignLawyerToLawsuit,
+  resolveLawsuit,
+  updateEmployeeMorale,
+  updateEmployeeStatus,
+} from '@/Core/Redux/slices/employeeSlice';
+import { useGameLoop } from '@/GameEngine/Loop/gameLoop';
+import type {
+  GameSpeed,
+  WorkshiftSettings,
+  DialogueChoice,
+  DepartmentType,
+  DelegationDirective,
+} from '@/Shared/Types';
+import confetti from 'canvas-confetti';
+
+export const useCompanyScreen = () => {
+  const dispatch = useAppDispatch();
+  const game = useAppSelector((state) => state.game);
+  const company = useAppSelector((state) => state.company);
+  const finance = useAppSelector((state) => state.finance);
+  const employee = useAppSelector((state) => state.employee);
+
+  // Ativa o loop do jogo
+  useGameLoop();
+
+  const handleSetSpeed = useCallback((newSpeed: GameSpeed) => {
+    dispatch(setSpeed(newSpeed));
+  }, [dispatch]);
+
+  const handleSelectTab = useCallback((tab: typeof game.activeTab) => {
+    dispatch(setActiveTab(tab));
+  }, [dispatch]);
+
+  const handleUpdateWorkshift = useCallback((workshift: WorkshiftSettings) => {
+    dispatch(setWorkshift(workshift));
+    dispatch(
+      addNotification({
+        time: { day: game.time.day, hour: game.time.hour },
+        title: 'Horário de Expediente Atualizado',
+        message: `Novo horário de expediente: das ${workshift.startHour}:00 às ${workshift.endHour}:00.`,
+        type: 'info',
+      })
+    );
+  }, [dispatch, game.time]);
+
+  const handleBuyDesk = useCallback(() => {
+    const cost = 1500;
+    if (finance.cash < cost) {
+      dispatch(
+        addNotification({
+          time: { day: game.time.day, hour: game.time.hour },
+          title: 'Saldo Insuficiente',
+          message: 'Você precisa de pelo menos R$ 1.500 para comprar uma nova estação de trabalho.',
+          type: 'danger',
+        })
+      );
+      return;
+    }
+
+    dispatch(
+      addExpense({
+        amount: cost,
+        category: 'equipamentos',
+        description: 'Compra de nova Estação de Trabalho Operacional (Mobiliário + PC)',
+        day: game.time.day,
+        month: game.time.month,
+      })
+    );
+    dispatch(buyWorkstation({ roomName: 'Operações', qualityLevel: 1 }));
+    dispatch(
+      addNotification({
+        time: { day: game.time.day, hour: game.time.hour },
+        title: 'Nova Estação Adquirida',
+        message: 'A estação foi instalada e está pronta para receber um novo colaborador.',
+        type: 'success',
+      })
+    );
+  }, [dispatch, finance.cash, game.time]);
+
+  const handleRepairDesk = useCallback((deskId: string) => {
+    const cost = 350;
+    if (finance.cash < cost) {
+      dispatch(
+        addNotification({
+          time: { day: game.time.day, hour: game.time.hour },
+          title: 'Saldo Insuficiente',
+          message: 'Você precisa de R$ 350 para consertar a mobília danificada.',
+          type: 'danger',
+        })
+      );
+      return;
+    }
+
+    dispatch(
+      addExpense({
+        amount: cost,
+        category: 'equipamentos',
+        description: 'Manutenção e reparo de mobília danificada',
+        day: game.time.day,
+        month: game.time.month,
+      })
+    );
+    dispatch(repairWorkstation(deskId));
+  }, [dispatch, finance.cash, game.time]);
+
+  const handleHire = useCallback((candidateId: string, workstationId: string | null) => {
+    if (finance.cash < 0) {
+      dispatch(
+        addNotification({
+          time: { day: game.time.day, hour: game.time.hour },
+          title: 'Contratação Bloqueada',
+          message: 'Não é permitido contratar com saldo de caixa negativo.',
+          type: 'danger',
+        })
+      );
+      return;
+    }
+
+    const candidate = employee.candidates.find((c) => c.id === candidateId);
+    if (!candidate) return;
+
+    dispatch(hireEmployee({ candidateId, workstationId, day: game.time.day }));
+    if (workstationId) {
+      dispatch(assignWorkstation({ workstationId, employeeId: candidateId }));
+    }
+
+    dispatch(
+      addNotification({
+        time: { day: game.time.day, hour: game.time.hour },
+        title: 'Novo Colaborador Admitido (CLT)',
+        message: `${candidate.name} ingressou na equipe como ${candidate.role} no departamento ${candidate.department}.`,
+        type: 'success',
+      })
+    );
+  }, [dispatch, finance.cash, employee.candidates, game.time]);
+
+  const handleFire = useCallback((
+    employeeId: string,
+    type: 'justa_causa' | 'sem_justa_causa',
+    reason: string
+  ) => {
+    const emp = employee.employees.find((e) => e.id === employeeId);
+    if (!emp) return;
+
+    if (emp.workstationId) {
+      dispatch(assignWorkstation({ workstationId: emp.workstationId, employeeId: null }));
+    }
+
+    if (type === 'sem_justa_causa') {
+      const severanceCost = emp.salary * 1.5;
+      dispatch(
+        addExpense({
+          amount: severanceCost,
+          category: 'salarios',
+          description: `Rescisão Trabalhista CLT: Multa de 40% FGTS e Aviso Prévio (${emp.name})`,
+          day: game.time.day,
+          month: game.time.month,
+        })
+      );
+    }
+
+    dispatch(fireEmployee({ employeeId, dismissalType: type, reason }));
+    dispatch(
+      addNotification({
+        time: { day: game.time.day, hour: game.time.hour },
+        title: `Colaborador Desligado (${type === 'justa_causa' ? 'Com Justa Causa' : 'Sem Justa Causa'})`,
+        message: `${emp.name} teve o contrato CLT rescindido.`,
+        type: 'warning',
+      })
+    );
+  }, [dispatch, employee.employees, game.time]);
+
+  const handlePromote = useCallback((employeeId: string) => {
+    const emp = employee.employees.find((e) => e.id === employeeId);
+    if (!emp) return;
+
+    const roleProgression: Record<string, typeof emp.role> = {
+      estagiario: 'auxiliar',
+      auxiliar: 'assistente',
+      assistente: 'analista',
+      analista: 'coordenador',
+      coordenador: 'supervisor',
+      supervisor: 'gerente',
+      gerente: 'diretor',
+      diretor: 'vice_presidente',
+      vice_presidente: 'vice_presidente',
+    };
+
+    const nextRole = roleProgression[emp.role] || emp.role;
+    const newSalary = Math.round(emp.salary * 1.25);
+
+    dispatch(promoteEmployee({ employeeId, newRole: nextRole, newSalary }));
+    try {
+      confetti({ particleCount: 40, spread: 60, origin: { y: 0.6 } });
+    } catch {
+      // Confetti fallback
+    }
+
+    dispatch(
+      addNotification({
+        time: { day: game.time.day, hour: game.time.hour },
+        title: 'Promoção Concedida!',
+        message: `${emp.name} foi promovido(a) a ${nextRole} com salário de R$ ${newSalary}.`,
+        type: 'success',
+      })
+    );
+  }, [dispatch, employee.employees, game.time]);
+
+  const handleProduceBatch = useCallback((productId: string, quantity: number, totalCost: number) => {
+    if (finance.cash < totalCost) {
+      dispatch(
+        addNotification({
+          time: { day: game.time.day, hour: game.time.hour },
+          title: 'Saldo Insuficiente',
+          message: 'Caixa insuficiente para adquirir esta quantidade de insumos.',
+          type: 'danger',
+        })
+      );
+      return;
+    }
+
+    const prod = company.products.find((p) => p.id === productId);
+    if (!prod) return;
+
+    dispatch(
+      addExpense({
+        amount: totalCost,
+        category: 'fornecedores',
+        description: `Compra emergencial de insumos: ${quantity}x ${prod.name}`,
+        day: game.time.day,
+        month: game.time.month,
+      })
+    );
+    dispatch(produceStock({ productId, quantity }));
+  }, [dispatch, finance.cash, company.products, game.time]);
+
+  const handlePayOffLoanChunk = useCallback(() => {
+    const amount = finance.bankLoan.monthlyInstallment * 2;
+    if (finance.cash < amount) return;
+
+    dispatch(payLoanInstallment({ day: game.time.day, month: game.time.month }));
+    dispatch(payLoanInstallment({ day: game.time.day, month: game.time.month }));
+    dispatch(
+      addNotification({
+        time: { day: game.time.day, hour: game.time.hour },
+        title: 'Amortização de Dívida',
+        message: '2 parcelas do empréstimo bancário foram quitadas antecipadamente!',
+        type: 'info',
+      })
+    );
+  }, [dispatch, finance.bankLoan, finance.cash, game.time]);
+
+  const handleAssignLawyer = useCallback((lawsuitId: string, lawyerId: string) => {
+    if (lawyerId === 'external') {
+      const cost = 1200;
+      if (finance.cash < cost) {
+        dispatch(
+          addNotification({
+            time: { day: game.time.day, hour: game.time.hour },
+            title: 'Saldo Insuficiente',
+            message: 'Você precisa de R$ 1.200 para reter o escritório de advocacia externo.',
+            type: 'danger',
+          })
+        );
+        return;
+      }
+      dispatch(
+        addExpense({
+          amount: cost,
+          category: 'juridico',
+          description: 'Honorários advocatícios para defesa trabalhista',
+          day: game.time.day,
+          month: game.time.month,
+        })
+      );
+    }
+
+    dispatch(assignLawyerToLawsuit({ lawsuitId, lawyerId }));
+    dispatch(
+      addNotification({
+        time: { day: game.time.day, hour: game.time.hour },
+        title: 'Defesa Trabalhista Habilitada',
+        message: 'A procuração e contestação foram protocoladas no Tribunal do Trabalho.',
+        type: 'info',
+      })
+    );
+  }, [dispatch, finance.cash, game.time]);
+
+  const handleSimulateHearing = useCallback((lawsuitId: string) => {
+    const lawsuit = employee.lawsuits.find((l) => l.id === lawsuitId);
+    if (!lawsuit) return;
+
+    const isJustaCausa = lawsuit.dismissalType === 'justa_causa';
+    const hasExternalLawyer = lawsuit.assignedLawyerId === 'external';
+    
+    const winProbability = hasExternalLawyer ? 0.65 : isJustaCausa ? 0.35 : 0.50;
+    const isCompanyFavored = Math.random() < winProbability;
+
+    let indemnificationPaid = 0;
+    let reinstated = false;
+    let judgeNotes = '';
+
+    if (isCompanyFavored) {
+      indemnificationPaid = Math.round(lawsuit.claimedAmount * 0.15);
+      reinstated = false;
+      judgeNotes = 'Julgo IMPROCEDENTES os pedidos principais de indenização agravada. A empresa demonstrou boa-fé e respeito aos termos contratuais da CLT.';
+    } else {
+      indemnificationPaid = Math.round(lawsuit.claimedAmount * (isJustaCausa ? 1.2 : 0.8));
+      reinstated = isJustaCausa && Math.random() < 0.35;
+      judgeNotes = isJustaCausa
+        ? 'Descaracterizo a justa causa aplicada por rigor excessivo e falta de gradação pedagógica de penalidades. Condeno a reclamada ao pagamento de indenização substitutiva e reintegração.'
+        : 'Condeno a reclamada ao pagamento das diferenças de aviso prévio e reflexos rescisórios previstos na CLT.';
+    }
+
+    dispatch(
+      addExpense({
+        amount: indemnificationPaid,
+        category: 'juridico',
+        description: `Cumprimento de Sentença Trabalhista (Juiz IA: ${lawsuit.employeeName})`,
+        day: game.time.day,
+        month: game.time.month,
+      })
+    );
+
+    dispatch(
+      resolveLawsuit({
+        lawsuitId,
+        verdict: {
+          indemnificationPaid,
+          reinstated,
+          judgeNotes,
+        },
+      })
+    );
+
+    dispatch(
+      addNotification({
+        time: { day: game.time.day, hour: game.time.hour },
+        title: 'Sentença Trabalhista Proferida',
+        message: `O Juiz IA proferiu a sentença do processo de ${lawsuit.employeeName}. Valor a pagar: R$ ${indemnificationPaid}.`,
+        type: isCompanyFavored ? 'success' : 'danger',
+      })
+    );
+  }, [dispatch, employee.lawsuits, game.time]);
+
+  // Handler de Resposta a Diálogos Narrativos Pré-Formulados
+  const handleSelectDialogueChoice = useCallback((choice: DialogueChoice) => {
+    const activeDlg = game.activeDialogue;
+    if (!activeDlg) return;
+
+    if (choice.effects.moraleDelta) {
+      dispatch(updateEmployeeMorale({ employeeId: activeDlg.employeeId, delta: choice.effects.moraleDelta }));
+    }
+    if (choice.effects.statusOverride) {
+      dispatch(
+        updateEmployeeStatus({
+          employeeId: activeDlg.employeeId,
+          status: choice.effects.statusOverride,
+          thought: choice.text,
+        })
+      );
+    }
+    if (choice.effects.cashDelta) {
+      if (choice.effects.cashDelta > 0) {
+        dispatch(
+          addRevenue({
+            amount: choice.effects.cashDelta,
+            category: 'outros',
+            description: `Resultado de decisão executiva: ${activeDlg.employeeName}`,
+            day: game.time.day,
+            month: game.time.month,
+          })
+        );
+      } else {
+        dispatch(
+          addExpense({
+            amount: Math.abs(choice.effects.cashDelta),
+            category: 'outros',
+            description: `Investimento em decisão executiva: ${activeDlg.employeeName}`,
+            day: game.time.day,
+            month: game.time.month,
+          })
+        );
+      }
+    }
+
+    dispatch(setActiveDialogue(null));
+    dispatch(setSpeed(1)); // Retoma a velocidade normal
+    dispatch(
+      addNotification({
+        time: { day: game.time.day, hour: game.time.hour },
+        title: 'Parecer Executivo Concluído',
+        message: `Você despachou a solicitação de ${activeDlg.employeeName} com tom ${choice.tone}.`,
+        type: 'info',
+      })
+    );
+  }, [dispatch, game.activeDialogue, game.time]);
+
+  // Handler de Resolução de Alertas Urgentes
+  const handleResolveUrgentAlert = useCallback((_alertId: string, _actionId: string, actionType: string) => {
+    if (actionType === 'repair_all') {
+      const brokenDesks = company.workstations.filter((w) => w.isBroken);
+      const totalCost = brokenDesks.length * 350;
+      dispatch(
+        addExpense({
+          amount: totalCost,
+          category: 'equipamentos',
+          description: `Reparo emergencial de ${brokenDesks.length} estações de trabalho`,
+          day: game.time.day,
+          month: game.time.month,
+        })
+      );
+      brokenDesks.forEach((w) => dispatch(repairWorkstation(w.id)));
+    } else if (actionType === 'counter_offer') {
+      const leader = employee.employees.find(
+        (e) => ['coordenador', 'supervisor', 'gerente', 'diretor', 'vice_presidente'].includes(e.role) && e.morale < 20
+      );
+      if (leader) {
+        dispatch(updateEmployeeMorale({ employeeId: leader.id, delta: 35 }));
+        dispatch(
+          addExpense({
+            amount: leader.salary * 0.2,
+            category: 'salarios',
+            description: `Bônus de retenção de liderança: ${leader.name}`,
+            day: game.time.day,
+            month: game.time.month,
+          })
+        );
+      }
+    }
+
+    dispatch(setUrgentAlert(null));
+    dispatch(setSpeed(1)); // Retoma a simulação
+  }, [dispatch, company.workstations, employee.employees, game.time]);
+
+  const handleAssignLeader = useCallback((department: DepartmentType, leaderId: string | null) => {
+    dispatch(assignDepartmentLeader({ department, leaderId }));
+  }, [dispatch]);
+
+  const handleToggleDirective = useCallback((department: DepartmentType, directive: DelegationDirective) => {
+    dispatch(toggleDelegationDirective({ department, directive }));
+  }, [dispatch]);
+
+  return {
+    game,
+    company,
+    finance,
+    employee,
+    handleSetSpeed,
+    handleSelectTab,
+    handleUpdateWorkshift,
+    handleBuyDesk,
+    handleRepairDesk,
+    handleHire,
+    handleFire,
+    handlePromote,
+    handleProduceBatch,
+    handlePayOffLoanChunk,
+    handleAssignLawyer,
+    handleSimulateHearing,
+    handleSelectDialogueChoice,
+    handleResolveUrgentAlert,
+    handleAssignLeader,
+    handleToggleDirective,
+    setSelectedEmployeeId: (id: string | null) => dispatch(setSelectedEmployeeId(id)),
+  };
+};
