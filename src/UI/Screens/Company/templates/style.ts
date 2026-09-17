@@ -47,3 +47,14 @@ export const NotificationItem = styled.div<{ $type: string }>`
   align-items: center;
   gap: 8px;
 `;
+
+export const DayControlBar = styled.div`
+  background-color: #0b1120;
+  border-bottom: 3px solid #1e293b;
+  padding: 8px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+`;

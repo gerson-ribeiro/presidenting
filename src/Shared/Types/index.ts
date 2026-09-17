@@ -1,5 +1,34 @@
 export type GameSpeed = 0 | 1 | 2 | 3;
 
+export type GameScreenMode = 'main_menu' | 'new_game_wizard' | 'game_dashboard';
+
+export type DayCyclePhase = 'planning' | 'working' | 'recap';
+
+export type SalesChannel = 'online' | 'loja_fisica' | 'hibrido';
+
+export interface OfficeBuildingOption {
+  id: string;
+  name: string;
+  description: string;
+  monthlyRent: number;
+  maxDesks: number;
+  initialDeposit: number;
+  prestigeLevel: number;
+  perks: string[];
+}
+
+export interface DayRecapData {
+  day: number;
+  month: number;
+  grossRevenue: number;
+  operatingExpenses: number;
+  netProfit: number;
+  unitsSold: number;
+  incidentsCount: number;
+  moraleAverage: number;
+  notableEvent?: string;
+}
+
 export interface GameTime {
   hour: number; // 8 to 18 (business hours) or 0 to 23
   day: number;  // 1 to 30

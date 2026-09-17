@@ -1,0 +1,375 @@
+import React from 'react';
+import {
+  FloorplanContainer,
+  OfficeHeaderBar,
+  RoomsGrid,
+  RoomCard,
+  RoomHeader,
+  DeskGrid,
+  DeskCard,
+  EmoteBubble,
+  SmokeEffect,
+  TypingIndicator,
+} from './style';
+import { PixelAvatar } from '@/UI/Components/atom/PixelAvatar';
+import { PixelBadge } from '@/UI/Components/atom/PixelBadge';
+import { PixelButton } from '@/UI/Components/atom/PixelButton';
+import type { Employee, Workstation } from '@/Shared/Types';
+import type { CompanyState } from '@/Core/Redux/slices/companySlice';
+import { getRoleTitle } from '@/Shared/Utils/formatters';
+import {
+  Building,
+  Monitor,
+  Coffee,
+  PlusCircle,
+  Wrench,
+  UserCheck,
+  Briefcase,
+  Layers,
+} from 'lucide-react';
+
+export interface OfficeSimulationViewProps {
+  company: CompanyState;
+  employees: Employee[];
+  onSelectEmployee: (employee: Employee) => void;
+  onBuyWorkstation?: () => void;
+  onRepairWorkstation?: (workstationId: string) => void;
+}
+
+export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
+  company,
+  employees,
+  onSelectEmployee,
+  onBuyWorkstation,
+  onRepairWorkstation,
+}) => {
+  const building = company.officeBuilding;
+  const maxDesks = building?.maxDesks || 6;
+  const currentDesksCount = company.workstations.length;
+  const canAddDesk = currentDesksCount < maxDesks;
+
+  // Find employees in break areas
+  const coffeeEmployees = employees.filter(
+    (e) => e.status === 'coffee' || e.status === 'slacking'
+  );
+  const toiletEmployees = employees.filter((e) => e.status === 'toilet');
+
+  const getEmote = (emp: Employee) => {
+    switch (emp.status) {
+      case 'working':
+        return '💡';
+      case 'coffee':
+        return '☕';
+      case 'toilet':
+        return '🚽';
+      case 'gossiping':
+        return '💬';
+      case 'slacking':
+        return '😴';
+      case 'in_meeting':
+        return '📊';
+      case 'requesting_leave':
+        return '🏖️';
+      case 'requesting_raise':
+        return '💰';
+      case 'incident':
+        return '⚠️';
+      default:
+        return '💼';
+    }
+  };
+
+  const getAvatarMood = (emp: Employee): 'normal' | 'happy' | 'stressed' | 'tired' => {
+    if (emp.status === 'incident' || emp.morale < 30) return 'stressed';
+    if (emp.energy < 30) return 'tired';
+    if (emp.morale > 75) return 'happy';
+    return 'normal';
+  };
+
+  return (
+    <FloorplanContainer>
+      {/* Top Header Bar */}
+      <OfficeHeaderBar>
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-slate-800 border border-slate-600 text-sky-400">
+            <Building size={20} />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 className="font-pixel text-xs text-white">
+                {building?.name || 'Sede da Empresa'}
+              </h3>
+              <PixelBadge bg="#0284c7">
+                {company.salesChannel === 'loja_fisica' ? '🏬 Loja Física' : '🌐 E-Commerce'}
+              </PixelBadge>
+            </div>
+            <p className="font-screen text-[10px] text-slate-400 mt-0.5">
+              Capacidade Predial: {currentDesksCount}/{maxDesks} Estações Instaladas
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {canAddDesk && onBuyWorkstation && (
+            <PixelButton
+              variant="primary"
+              size="sm"
+              onClick={onBuyWorkstation}
+              title="Adiciona nova mesa com PC (R$ 800)"
+            >
+              <PlusCircle size={12} className="inline mr-1" />
+              Comprar Mesa (R$ 800)
+            </PixelButton>
+          )}
+        </div>
+      </OfficeHeaderBar>
+
+      {/* Main Floorplan Layout */}
+      <RoomsGrid>
+        {/* Room 1: Sala da Diretoria Executiva */}
+        <RoomCard $borderColor="#eab308" $cols={1}>
+          <RoomHeader $bgColor="#422006">
+            <span className="font-pixel text-[10px] text-amber-300 flex items-center gap-1.5">
+              <Briefcase size={12} /> DIRETORIA EXECUTIVA
+            </span>
+            <span className="font-screen text-[9px] text-amber-400">Privativo</span>
+          </RoomHeader>
+
+          <div className="p-4 flex flex-col items-center justify-center flex-1 bg-gradient-to-b from-amber-950/20 to-slate-950/60 border-t border-amber-900/40">
+            {/* President Desk Visual */}
+            <div className="w-full max-w-[200px] bg-amber-950 border-2 border-amber-600 p-3 flex flex-col items-center relative shadow-lg">
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-yellow-500 text-black font-pixel text-[8px] px-2 py-0.5 border border-black uppercase font-bold">
+                PRESIDENTE
+              </div>
+
+              <div className="my-2 flex items-center justify-center">
+                <PixelAvatar seed={777} size={48} mood="happy" />
+              </div>
+
+              <div className="w-full bg-slate-900 border border-amber-700/60 p-1.5 text-center mt-1">
+                <span className="font-pixel text-[9px] text-amber-300 block truncate">
+                  {company.name}
+                </span>
+                <span className="font-screen text-[8px] text-slate-400">
+                  Nível de Governança: {company.level}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-3 text-center">
+              <span className="font-screen text-[10px] text-slate-400 italic">
+                &ldquo;Aqui são tomadas as decisões que evitam a falência.&rdquo;
+              </span>
+            </div>
+          </div>
+        </RoomCard>
+
+        {/* Room 2: Salão Operacional (Workstations Grid) */}
+        <RoomCard $borderColor="#0284c7" $cols={2}>
+          <RoomHeader $bgColor="#082f49">
+            <span className="font-pixel text-[10px] text-sky-300 flex items-center gap-1.5">
+              <Monitor size={12} /> SALÃO OPERACIONAL DE MESAS
+            </span>
+            <span className="font-screen text-[9px] text-sky-400">
+              {employees.filter((e) => e.workstationId).length}/{company.workstations.length} Ocupadas
+            </span>
+          </RoomHeader>
+
+          <DeskGrid>
+            {company.workstations.map((desk: Workstation) => {
+              const assignedEmp = employees.find((e) => e.workstationId === desk.id);
+
+              if (desk.isBroken) {
+                return (
+                  <DeskCard
+                    key={desk.id}
+                    $isOccupied={false}
+                    $isBroken={true}
+                    onClick={() => onRepairWorkstation && onRepairWorkstation(desk.id)}
+                  >
+                    <SmokeEffect>💨</SmokeEffect>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-pixel text-[9px] text-rose-400">{desk.name}</span>
+                      <PixelBadge bg="#dc2626">DANIFICADO</PixelBadge>
+                    </div>
+                    <div className="py-3 flex flex-col items-center justify-center text-center">
+                      <Wrench size={24} className="text-rose-500 mb-1 animate-bounce" />
+                      <span className="font-pixel text-[9px] text-rose-300">COMPUTADOR QUEBRADO</span>
+                      <span className="font-screen text-[8px] text-slate-400 mt-1">
+                        Clique para consertar (R$ 150)
+                      </span>
+                    </div>
+                  </DeskCard>
+                );
+              }
+
+              if (assignedEmp) {
+                return (
+                  <DeskCard
+                    key={desk.id}
+                    $isOccupied={true}
+                    $isBroken={false}
+                    onClick={() => onSelectEmployee(assignedEmp)}
+                  >
+                    <EmoteBubble title={`Status: ${assignedEmp.status}`}>
+                      {getEmote(assignedEmp)}
+                    </EmoteBubble>
+
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-pixel text-[9px] text-sky-400 truncate max-w-[110px]">
+                        {desk.name}
+                      </span>
+                      <PixelBadge bg="#1e3a8a">{getRoleTitle(assignedEmp.role)}</PixelBadge>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 my-1">
+                      <PixelAvatar
+                        seed={assignedEmp.avatarSeed}
+                        size={40}
+                        mood={getAvatarMood(assignedEmp)}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <span className="font-pixel text-[10px] text-white block truncate">
+                          {assignedEmp.name}
+                        </span>
+                        <div className="flex items-center gap-1 font-screen text-[9px] text-emerald-400 mt-0.5">
+                          <span>Digitando</span>
+                          <TypingIndicator>...</TypingIndicator>
+                        </div>
+                        <div className="w-full bg-slate-800 h-1.5 mt-1 overflow-hidden">
+                          <div
+                            className="bg-emerald-500 h-full transition-all"
+                            style={{ width: `${assignedEmp.morale}%` }}
+                            title={`Moral: ${assignedEmp.morale}%`}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-2 pt-1 border-t border-slate-700/60 flex items-center justify-between font-screen text-[8px] text-slate-400">
+                      <span className="italic truncate max-w-[130px]">
+                        &ldquo;{assignedEmp.currentThought}&rdquo;
+                      </span>
+                      <UserCheck size={10} className="text-emerald-400 shrink-0" />
+                    </div>
+                  </DeskCard>
+                );
+              }
+
+              return (
+                <DeskCard
+                  key={desk.id}
+                  $isOccupied={false}
+                  $isBroken={false}
+                  className="opacity-75 hover:opacity-100"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="font-pixel text-[9px] text-slate-400">{desk.name}</span>
+                    <PixelBadge bg="#334155">VAGA</PixelBadge>
+                  </div>
+                  <div className="py-4 flex flex-col items-center justify-center text-center">
+                    <Monitor size={22} className="text-slate-600 mb-1" />
+                    <span className="font-pixel text-[8px] text-slate-400">ESTAÇÃO LIVRE</span>
+                    <span className="font-screen text-[8px] text-slate-500 mt-1">
+                      Pronta para contratação CLT
+                    </span>
+                  </div>
+                </DeskCard>
+              );
+            })}
+          </DeskGrid>
+        </RoomCard>
+
+        {/* Room 3: Copa & Sanitários (Áreas de Descompressão) */}
+        <div className="flex flex-col gap-4">
+          {/* Copa & Café */}
+          <RoomCard $borderColor="#d97706" $cols={1}>
+            <RoomHeader $bgColor="#451a03">
+              <span className="font-pixel text-[10px] text-amber-300 flex items-center gap-1.5">
+                <Coffee size={12} /> COPA & DESCOMPRESSÃO
+              </span>
+              <span className="font-screen text-[9px] text-amber-400">
+                {coffeeEmployees.length} pessoas
+              </span>
+            </RoomHeader>
+
+            <div className="p-3 flex flex-col gap-2 min-h-[120px]">
+              <div className="flex items-center gap-2 p-2 bg-amber-950/40 border border-amber-800/40">
+                <span className="text-xl">☕</span>
+                <div>
+                  <span className="font-pixel text-[9px] text-amber-300 block">Cafeteira Expressa</span>
+                  <span className="font-screen text-[8px] text-slate-400">
+                    Recupera energia e reduz drama
+                  </span>
+                </div>
+              </div>
+
+              {coffeeEmployees.length === 0 ? (
+                <div className="py-2 text-center font-screen text-[9px] text-slate-500 italic">
+                  Ninguém no café no momento.
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {coffeeEmployees.map((emp) => (
+                    <div
+                      key={emp.id}
+                      onClick={() => onSelectEmployee(emp)}
+                      className="flex items-center gap-1.5 p-1 bg-slate-900 border border-amber-600/50 cursor-pointer hover:border-amber-400"
+                      title={`${emp.name} está tomando café`}
+                    >
+                      <PixelAvatar seed={emp.avatarSeed} size={24} mood="happy" />
+                      <span className="font-pixel text-[8px] text-amber-200 truncate max-w-[70px]">
+                        {emp.name.split(' ')[0]}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </RoomCard>
+
+          {/* Sanitários Corporativos */}
+          <RoomCard $borderColor="#0d9488" $cols={1}>
+            <RoomHeader $bgColor="#134e4a">
+              <span className="font-pixel text-[10px] text-teal-300 flex items-center gap-1.5">
+                <Layers size={12} /> SANITÁRIOS
+              </span>
+              <span className="font-screen text-[9px] text-teal-400">
+                {toiletEmployees.length} ocupado(s)
+              </span>
+            </RoomHeader>
+
+            <div className="p-3 flex flex-col gap-2">
+              <div className="flex items-center gap-2 p-1.5 bg-teal-950/40 border border-teal-800/40">
+                <span className="text-base">🚻</span>
+                <span className="font-screen text-[8px] text-teal-300">Banheiro dos Funcionários</span>
+              </div>
+
+              {toiletEmployees.length === 0 ? (
+                <div className="py-1 text-center font-screen text-[9px] text-slate-500 italic">
+                  Banheiros desocupados.
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {toiletEmployees.map((emp) => (
+                    <div
+                      key={emp.id}
+                      onClick={() => onSelectEmployee(emp)}
+                      className="flex items-center gap-1.5 p-1 bg-slate-900 border border-teal-600/50 cursor-pointer"
+                      title={`${emp.name} está no banheiro`}
+                    >
+                      <PixelAvatar seed={emp.avatarSeed} size={24} mood="normal" />
+                      <span className="font-pixel text-[8px] text-teal-200 truncate max-w-[70px]">
+                        {emp.name.split(' ')[0]}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </RoomCard>
+        </div>
+      </RoomsGrid>
+    </FloorplanContainer>
+  );
+};

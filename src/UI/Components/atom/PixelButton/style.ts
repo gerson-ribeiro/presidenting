@@ -1,6 +1,7 @@
 import styled from 'styled-components';
 
-export type ButtonVariant = 'primary' | 'success' | 'danger' | 'warning' | 'neutral';
+export type ButtonVariant = 'primary' | 'success' | 'danger' | 'warning' | 'neutral' | 'secondary' | 'gold';
+export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const variantColors: Record<ButtonVariant, { bg: string; hover: string; border: string; text: string }> = {
   primary: { bg: '#2563eb', hover: '#1d4ed8', border: '#1e3a8a', text: '#ffffff' },
@@ -8,13 +9,24 @@ const variantColors: Record<ButtonVariant, { bg: string; hover: string; border: 
   danger: { bg: '#dc2626', hover: '#b91c1c', border: '#7f1d1d', text: '#ffffff' },
   warning: { bg: '#d97706', hover: '#b45309', border: '#78350f', text: '#ffffff' },
   neutral: { bg: '#334155', hover: '#475569', border: '#0f172a', text: '#f1f5f9' },
+  secondary: { bg: '#475569', hover: '#64748b', border: '#1e293b', text: '#f8fafc' },
+  gold: { bg: '#ca8a04', hover: '#eab308', border: '#854d0e', text: '#000000' },
 };
 
-export const StyledButton = styled.button<{ $variant: ButtonVariant; $disabled?: boolean }>`
+const sizeStyles: Record<ButtonSize, string> = {
+  sm: 'padding: 5px 10px; font-size: 9px;',
+  md: 'padding: 8px 14px; font-size: 11px;',
+  lg: 'padding: 12px 18px; font-size: 12px;',
+};
+
+export const StyledButton = styled.button<{
+  $variant: ButtonVariant;
+  $size: ButtonSize;
+  $disabled?: boolean;
+}>`
   font-family: 'Press Start 2P', monospace;
-  font-size: 11px;
   line-height: 1.2;
-  padding: 8px 14px;
+  ${({ $size }) => sizeStyles[$size]}
   background-color: ${({ $variant }) => variantColors[$variant].bg};
   color: ${({ $variant }) => variantColors[$variant].text};
   border: none;

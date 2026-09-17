@@ -6,9 +6,15 @@ import type {
   WorkshiftSettings,
   UrgentAlert,
   ActiveDialogue,
+  GameScreenMode,
+  DayCyclePhase,
+  DayRecapData,
 } from '@/Shared/Types';
 
 export interface GameState {
+  screenMode: GameScreenMode;
+  dayPhase: DayCyclePhase;
+  recapData: DayRecapData | null;
   speed: GameSpeed;
   time: GameTime;
   workshift: WorkshiftSettings;
@@ -20,7 +26,10 @@ export interface GameState {
 }
 
 const initialState: GameState = {
-  speed: 1,
+  screenMode: 'main_menu',
+  dayPhase: 'planning',
+  recapData: null,
+  speed: 0, // Inicia pausado no modo planejamento
   time: {
     hour: 8,
     day: 1,
@@ -52,6 +61,9 @@ export const gameSlice = createSlice({
   name: 'game',
   initialState,
   reducers: {
+    setScreenMode: (state, action: PayloadAction<GameScreenMode>) => {
+      state.screenMode = action.payload;
+    },
     setSpeed: (state, action: PayloadAction<GameSpeed>) => {
       state.speed = action.payload;
     },
@@ -64,11 +76,44 @@ export const gameSlice = createSlice({
     setActiveDialogue: (state, action: PayloadAction<ActiveDialogue | null>) => {
       state.activeDialogue = action.payload;
     },
+    startDay: (state) => {
+      state.dayPhase = 'working';
+      state.speed = 1;
+      state.recapData = null;
+    },
+    endDay: (state, action: PayloadAction<DayRecapData>) => {
+      state.dayPhase = 'recap';
+      state.speed = 0;
+      state.recapData = action.payload;
+    },
+    advanceToNextDay: (state) => {
+      let { day, month, year, totalDays } = state.time;
+      day += 1;
+      totalDays += 1;
+      if (day > 30) {
+        day = 1;
+        month += 1;
+        if (month > 12) {
+          month = 1;
+          year += 1;
+        }
+      }
+      state.time = {
+        hour: state.workshift.startHour,
+        day,
+        month,
+        year,
+        totalDays,
+      };
+      state.dayPhase = 'planning';
+      state.speed = 0;
+      state.recapData = null;
+    },
     tickHour: (state) => {
       let { hour, day, month, year, totalDays } = state.time;
       hour += 1;
       if (hour > state.workshift.endHour) {
-        // Salto Noturno: pula imediatamente para o início do próximo expediente
+        // Encerramento natural do expediente
         hour = state.workshift.startHour;
         day += 1;
         totalDays += 1;
@@ -80,6 +125,8 @@ export const gameSlice = createSlice({
             year += 1;
           }
         }
+        state.dayPhase = 'planning';
+        state.speed = 0;
       }
       state.time = { hour, day, month, year, totalDays };
     },
@@ -103,6 +150,9 @@ export const gameSlice = createSlice({
     setActiveTab: (state, action: PayloadAction<GameState['activeTab']>) => {
       state.activeTab = action.payload;
     },
+    resetGameState: () => {
+      return initialState;
+    },
     loadGameState: (_state, action: PayloadAction<GameState>) => {
       return action.payload;
     },
@@ -110,15 +160,20 @@ export const gameSlice = createSlice({
 });
 
 export const {
+  setScreenMode,
   setSpeed,
   setWorkshift,
   setUrgentAlert,
   setActiveDialogue,
+  startDay,
+  endDay,
+  advanceToNextDay,
   tickHour,
   addNotification,
   markNotificationRead,
   setSelectedEmployeeId,
   setActiveTab,
+  resetGameState,
   loadGameState,
 } = gameSlice.actions;
 

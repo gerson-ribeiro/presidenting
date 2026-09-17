@@ -2,9 +2,10 @@ import React from 'react';
 import { DialogueWrapper, EmployeeInfo, SpeechBubble, ChoiceOption, ToneTag } from './style';
 import { PixelModal } from '@/UI/Components/atom/PixelModal';
 import { PixelBadge } from '@/UI/Components/atom/PixelBadge';
+import { PixelAvatar } from '@/UI/Components/atom/PixelAvatar';
 import type { ActiveDialogue, DialogueChoice } from '@/Shared/Types';
 import { getRoleTitle } from '@/Shared/Utils/formatters';
-import { MessageSquareQuote, User } from 'lucide-react';
+import { MessageSquareQuote } from 'lucide-react';
 
 export interface DialogueModalProps {
   dialogue: ActiveDialogue | null;
@@ -23,9 +24,7 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({ dialogue, onSelect
     >
       <DialogueWrapper>
         <EmployeeInfo>
-          <div className="w-10 h-10 bg-slate-800 border border-slate-600 flex items-center justify-center font-pixel text-xs text-sky-400">
-            <User size={18} />
-          </div>
+          <PixelAvatar seed={dialogue.avatarSeed || 100} size={48} mood="normal" />
           <div>
             <div className="flex items-center gap-2">
               <h4 className="font-pixel text-xs text-white">{dialogue.employeeName}</h4>

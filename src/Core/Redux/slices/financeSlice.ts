@@ -141,6 +141,37 @@ export const financeSlice = createSlice({
       state.monthRevenue = 0;
       state.monthExpenses = 0;
     },
+    setInitialFinance: (state, action: PayloadAction<{ startingCash: number; monthlyRent: number; initialDeposit: number }>) => {
+      state.cash = action.payload.startingCash - action.payload.initialDeposit;
+      state.monthlyRent = action.payload.monthlyRent;
+      state.history = [
+        {
+          id: 'init-loan-entry',
+          day: 1,
+          month: 1,
+          type: 'revenue',
+          category: 'banco',
+          amount: 50000,
+          description: 'Liberação de Empréstimo Bancário Inicial (36x R$ 2.450)',
+        },
+        {
+          id: 'init-deposit-entry',
+          day: 1,
+          month: 1,
+          type: 'expense',
+          category: 'aluguel',
+          amount: action.payload.initialDeposit,
+          description: 'Caução / Depósito Inicial da Sede Corporativa',
+        },
+      ];
+      state.todayRevenue = 0;
+      state.todayExpenses = action.payload.initialDeposit;
+      state.monthRevenue = 0;
+      state.monthExpenses = action.payload.initialDeposit;
+    },
+    resetFinanceState: () => {
+      return initialState;
+    },
     loadFinanceState: (_state, action: PayloadAction<FinanceState>) => {
       return action.payload;
     },
@@ -155,6 +186,8 @@ export const {
   paySalaries,
   resetDailyCounters,
   resetMonthlyCounters,
+  setInitialFinance,
+  resetFinanceState,
   loadFinanceState,
 } = financeSlice.actions;
 

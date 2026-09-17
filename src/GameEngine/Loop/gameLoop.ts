@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { useAppDispatch, useAppSelector } from '@/Core/Hooks/useRedux';
-import { tickHour, setSpeed, setUrgentAlert, addNotification } from '@/Core/Redux/slices/gameSlice';
+import { tickHour, setSpeed, setUrgentAlert, endDay } from '@/Core/Redux/slices/gameSlice';
 import { processHourlyEconomy } from '@/GameEngine/Economy/financialEngine';
 import { processHourlyNPCs } from '@/GameEngine/NPC/npcEngine';
 import { processHourlyDelegation } from '@/GameEngine/Delegation/delegationEngine';
 import { checkProceduralDialogues } from '@/GameEngine/Dialogue/proceduralDialogue';
 import { GameStorage } from '@/GameEngine/GameStorage';
 import { store } from '@/Core/Redux/store';
-import type { UrgentAlert } from '@/Shared/Types';
+import type { UrgentAlert, DayRecapData } from '@/Shared/Types';
 
 export const useGameLoop = () => {
   const dispatch = useAppDispatch();
@@ -106,24 +106,48 @@ export const useGameLoop = () => {
     };
   }, [speed, activeUrgentAlert, dispatch]);
 
-  // Salto Noturno e Autosave ao término do expediente
+  // Salto Noturno e Fechamento Diário ao término do expediente
   useEffect(() => {
-    if (hour === workshift.endHour) {
+    if (hour >= workshift.endHour) {
       const state = store.getState();
-      GameStorage.save({
-        game: state.game,
-        company: state.company,
-        finance: state.finance,
-        employees: state.employee,
-      });
-      dispatch(
-        addNotification({
-          time: { day: state.game.time.day, hour },
-          title: 'Expediente Encerrado (Salto Noturno)',
-          message: `O expediente do dia ${state.game.time.day} foi concluído às ${hour}:00. Estado salvo em disco.`,
-          type: 'info',
-        })
-      );
+      if (state.game.dayPhase === 'working') {
+        const grossRevenue = state.finance.todayRevenue;
+        const operatingExpenses = state.finance.todayExpenses;
+        const netProfit = grossRevenue - operatingExpenses;
+        const totalSold = state.company.products.reduce((acc, p) => acc + p.soldTotal, 0);
+        const totalMorale =
+          state.employee.employees.length > 0
+            ? Math.round(
+                state.employee.employees.reduce((acc, e) => acc + e.morale, 0) /
+                  state.employee.employees.length
+              )
+            : 0;
+        const incidents = state.employee.employees.filter((e) => e.status === 'incident').length;
+
+        const recapData: DayRecapData = {
+          day: state.game.time.day,
+          month: state.game.time.month,
+          grossRevenue,
+          operatingExpenses,
+          netProfit,
+          unitsSold: totalSold,
+          incidentsCount: incidents,
+          moraleAverage: totalMorale,
+          notableEvent:
+            netProfit >= 0
+              ? 'Expediente concluído com sucesso e lucro operacional!'
+              : 'Fim do expediente. Despesas superaram receitas hoje.',
+        };
+
+        GameStorage.save({
+          game: state.game,
+          company: state.company,
+          finance: state.finance,
+          employees: state.employee,
+        });
+
+        dispatch(endDay(recapData));
+      }
     }
   }, [hour, workshift.endHour, dispatch]);
 };

@@ -5,6 +5,8 @@ import type {
   DepartmentType,
   DepartmentDelegation,
   DelegationDirective,
+  OfficeBuildingOption,
+  SalesChannel,
 } from '@/Shared/Types';
 
 export interface CompanyState {
@@ -13,11 +15,24 @@ export interface CompanyState {
   xp: number;
   xpToNextLevel: number;
   reputation: number;
+  officeBuilding: OfficeBuildingOption | null;
+  salesChannel: SalesChannel;
   workstations: Workstation[];
   products: Product[];
   departments: Record<DepartmentType, boolean>;
   delegations: Record<DepartmentType, DepartmentDelegation>;
 }
+
+const defaultOffice: OfficeBuildingOption = {
+  id: 'office-centro',
+  name: 'Sala Comercial no Centro',
+  description: 'Espaço corporativo bem localizado com estrutura para até 6 estações de trabalho.',
+  monthlyRent: 2500,
+  maxDesks: 6,
+  initialDeposit: 2500,
+  prestigeLevel: 2,
+  perks: ['Equilíbrio entre aluguel e visibilidade', 'Fácil acesso para colaboradores'],
+};
 
 const initialProducts: Product[] = [
   {
@@ -72,22 +87,6 @@ const initialWorkstations: Workstation[] = [
     isBroken: false,
     qualityLevel: 1,
   },
-  {
-    id: 'desk-3',
-    roomName: 'Administrativo',
-    name: 'Mesa de Coordenação',
-    assignedEmployeeId: null,
-    isBroken: false,
-    qualityLevel: 2,
-  },
-  {
-    id: 'desk-4',
-    roomName: 'Diretoria',
-    name: 'Mesa Presidencial',
-    assignedEmployeeId: null,
-    isBroken: false,
-    qualityLevel: 3,
-  },
 ];
 
 const initialDelegations: Record<DepartmentType, DepartmentDelegation> = {
@@ -105,6 +104,8 @@ const initialState: CompanyState = {
   xp: 0,
   xpToNextLevel: 1000,
   reputation: 50,
+  officeBuilding: defaultOffice,
+  salesChannel: 'online',
   workstations: initialWorkstations,
   products: initialProducts,
   departments: {
@@ -125,6 +126,25 @@ export const companySlice = createSlice({
     setCompanyName: (state, action: PayloadAction<string>) => {
       state.name = action.payload;
     },
+    setupNewCompany: (
+      state,
+      action: PayloadAction<{
+        name: string;
+        officeBuilding: OfficeBuildingOption;
+        salesChannel: SalesChannel;
+        workstations: Workstation[];
+        products: Product[];
+      }>
+    ) => {
+      state.name = action.payload.name;
+      state.officeBuilding = action.payload.officeBuilding;
+      state.salesChannel = action.payload.salesChannel;
+      state.workstations = action.payload.workstations;
+      state.products = action.payload.products;
+      state.level = 1;
+      state.xp = 0;
+      state.reputation = action.payload.officeBuilding.prestigeLevel * 25;
+    },
     addXP: (state, action: PayloadAction<number>) => {
       state.xp += action.payload;
       while (state.xp >= state.xpToNextLevel) {
@@ -138,7 +158,7 @@ export const companySlice = createSlice({
       state.workstations.push({
         id: nextId,
         roomName: action.payload.roomName,
-        name: `Estação de Trabalho #${state.workstations.length + 1}`,
+        name: `Estação #${state.workstations.length + 1}`,
         assignedEmployeeId: null,
         isBroken: false,
         qualityLevel: action.payload.qualityLevel,
@@ -203,6 +223,9 @@ export const companySlice = createSlice({
         state.delegations[department].activeDirectives = directives;
       }
     },
+    resetCompanyState: () => {
+      return initialState;
+    },
     loadCompanyState: (_state, action: PayloadAction<CompanyState>) => {
       return action.payload;
     },
@@ -211,6 +234,7 @@ export const companySlice = createSlice({
 
 export const {
   setCompanyName,
+  setupNewCompany,
   addXP,
   buyWorkstation,
   repairWorkstation,
@@ -222,6 +246,7 @@ export const {
   assignDepartmentLeader,
   toggleDelegationDirective,
   setDepartmentDirectives,
+  resetCompanyState,
   loadCompanyState,
 } = companySlice.actions;
 

@@ -235,6 +235,12 @@ export const employeeSlice = createSlice({
     refreshCandidates: (state, action: PayloadAction<Employee[]>) => {
       state.candidates = action.payload;
     },
+    setInitialEmployees: (state, action: PayloadAction<Employee[]>) => {
+      state.employees = action.payload;
+    },
+    resetEmployeeState: () => {
+      return initialState;
+    },
     loadEmployeeState: (_state, action: PayloadAction<EmployeeState>) => {
       return action.payload;
     },
@@ -250,6 +256,8 @@ export const {
   assignLawyerToLawsuit,
   resolveLawsuit,
   refreshCandidates,
+  setInitialEmployees,
+  resetEmployeeState,
   loadEmployeeState,
 } = employeeSlice.actions;
 

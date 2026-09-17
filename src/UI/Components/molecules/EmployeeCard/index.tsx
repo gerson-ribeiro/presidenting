@@ -12,6 +12,7 @@ import {
 import type { Employee } from '@/Shared/Types';
 import { getRoleTitle, getStatusBadge, formatCurrency } from '@/Shared/Utils/formatters';
 import { PixelBadge } from '@/UI/Components/atom/PixelBadge';
+import { PixelAvatar } from '@/UI/Components/atom/PixelAvatar';
 
 export interface EmployeeCardProps {
   employee: Employee;
@@ -29,9 +30,12 @@ export const EmployeeCard: React.FC<EmployeeCardProps> = ({
   return (
     <CardWrapper $selected={selected} onClick={onSelect}>
       <TopRow>
-        <div>
-          <NameText>{employee.name}</NameText>
-          <RoleText>{getRoleTitle(employee.role)} ({employee.department})</RoleText>
+        <div className="flex items-center gap-2.5">
+          <PixelAvatar seed={employee.avatarSeed} morale={employee.morale} size={36} />
+          <div>
+            <NameText>{employee.name}</NameText>
+            <RoleText>{getRoleTitle(employee.role)} ({employee.department})</RoleText>
+          </div>
         </div>
         <PixelBadge>{badge.label}</PixelBadge>
       </TopRow>

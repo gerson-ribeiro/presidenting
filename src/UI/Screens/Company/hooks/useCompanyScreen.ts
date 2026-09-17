@@ -8,6 +8,10 @@ import {
   setWorkshift,
   setUrgentAlert,
   setActiveDialogue,
+  startDay,
+  endDay,
+  advanceToNextDay,
+  setScreenMode,
 } from '@/Core/Redux/slices/gameSlice';
 import {
   buyWorkstation,
@@ -21,6 +25,7 @@ import {
   addExpense,
   addRevenue,
   payLoanInstallment,
+  resetDailyCounters,
 } from '@/Core/Redux/slices/financeSlice';
 import {
   hireEmployee,
@@ -38,6 +43,7 @@ import type {
   DialogueChoice,
   DepartmentType,
   DelegationDirective,
+  DayRecapData,
 } from '@/Shared/Types';
 import confetti from 'canvas-confetti';
 
@@ -469,6 +475,60 @@ export const useCompanyScreen = () => {
     dispatch(toggleDelegationDirective({ department, directive }));
   }, [dispatch]);
 
+  const handleStartDay = useCallback(() => {
+    dispatch(startDay());
+    dispatch(
+      addNotification({
+        time: { day: game.time.day, hour: game.time.hour },
+        title: 'Expediente Iniciado',
+        message: `As operações do dia ${game.time.day} começaram. A equipe está nos postos!`,
+        type: 'info',
+      })
+    );
+  }, [dispatch, game.time]);
+
+  const handleEndDay = useCallback(() => {
+    const grossRevenue = finance.todayRevenue;
+    const operatingExpenses = finance.todayExpenses;
+    const netProfit = grossRevenue - operatingExpenses;
+    const totalSold = company.products.reduce((acc, p) => acc + p.soldTotal, 0);
+    const totalMorale =
+      employee.employees.length > 0
+        ? Math.round(
+            employee.employees.reduce((acc, e) => acc + e.morale, 0) /
+              employee.employees.length
+          )
+        : 0;
+    const incidents = employee.employees.filter((e) => e.status === 'incident').length;
+
+    const recapData: DayRecapData = {
+      day: game.time.day,
+      month: game.time.month,
+      grossRevenue,
+      operatingExpenses,
+      netProfit,
+      unitsSold: totalSold,
+      incidentsCount: incidents,
+      moraleAverage: totalMorale,
+      notableEvent:
+        netProfit >= 0
+          ? 'Expediente encerrado pelo Presidente com lucro operacional!'
+          : 'Expediente encerrado pelo Presidente. Saldo diário com despesas elevadas.',
+    };
+
+    dispatch(endDay(recapData));
+  }, [dispatch, finance.todayRevenue, finance.todayExpenses, company.products, employee.employees, game.time]);
+
+  const handleAdvanceToNextDay = useCallback(() => {
+    dispatch(advanceToNextDay());
+    dispatch(resetDailyCounters());
+  }, [dispatch]);
+
+  const handleReturnToMenu = useCallback(() => {
+    dispatch(setSpeed(0));
+    dispatch(setScreenMode('main_menu'));
+  }, [dispatch]);
+
   return {
     game,
     company,
@@ -490,6 +550,10 @@ export const useCompanyScreen = () => {
     handleResolveUrgentAlert,
     handleAssignLeader,
     handleToggleDirective,
+    handleStartDay,
+    handleEndDay,
+    handleAdvanceToNextDay,
+    handleReturnToMenu,
     setSelectedEmployeeId: (id: string | null) => dispatch(setSelectedEmployeeId(id)),
   };
 };
