@@ -67,6 +67,7 @@ export const CompanyScreenTemplate: React.FC = () => {
     <ScreenContainer>
       <TopNavigation
         companyName={company.name}
+        president={company.president}
         companyLevel={company.level}
         cash={finance.cash}
         totalDebt={finance.bankLoan.totalDebtRemaining}

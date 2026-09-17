@@ -10,11 +10,13 @@ import {
 } from './style';
 import { MoneyDisplay } from '@/UI/Components/molecules/MoneyDisplay';
 import { TimeController } from '@/UI/Components/molecules/TimeController';
-import type { GameSpeed, GameTime } from '@/Shared/Types';
+import { PixelAvatar } from '@/UI/Components/atom/PixelAvatar';
+import type { GameSpeed, GameTime, PresidentCustomization } from '@/Shared/Types';
 import { Building2, DollarSign, Users, Package, Scale, Briefcase } from 'lucide-react';
 
 export interface TopNavigationProps {
   companyName: string;
+  president?: PresidentCustomization;
   companyLevel: number;
   cash: number;
   totalDebt: number;
@@ -27,6 +29,7 @@ export interface TopNavigationProps {
 
 export const TopNavigation: React.FC<TopNavigationProps> = ({
   companyName,
+  president,
   companyLevel,
   cash,
   totalDebt,
@@ -36,15 +39,34 @@ export const TopNavigation: React.FC<TopNavigationProps> = ({
   onSetSpeed,
   onSelectTab,
 }) => {
+  const presidentMood = cash < 0 ? 'stressed' : cash > 45000 ? 'happy' : 'normal';
+
   return (
     <NavHeader>
       <TopSection>
         <CompanyInfo>
-          <CompanyTitle>
-            <Briefcase className="text-amber-400" size={18} />
-            {companyName}
-          </CompanyTitle>
-          <LevelBadge>LVL {companyLevel}</LevelBadge>
+          {president && (
+            <PixelAvatar
+              customization={president}
+              size={36}
+              mood={presidentMood}
+              title={`${president.name} (Presidente)`}
+            />
+          )}
+          <div>
+            <div className="flex items-center gap-2">
+              <CompanyTitle>
+                <Briefcase className="text-amber-400" size={16} />
+                {companyName}
+              </CompanyTitle>
+              <LevelBadge>LVL {companyLevel}</LevelBadge>
+            </div>
+            {president && (
+              <span className="font-screen text-[10px] text-amber-300 block">
+                Presidência: {president.name}
+              </span>
+            )}
+          </div>
         </CompanyInfo>
 
         <MoneyDisplay cash={cash} totalDebt={totalDebt} />

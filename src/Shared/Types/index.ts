@@ -6,6 +6,18 @@ export type DayCyclePhase = 'planning' | 'working' | 'recap';
 
 export type SalesChannel = 'online' | 'loja_fisica' | 'hibrido';
 
+export interface PresidentCustomization {
+  name: string;
+  skinToneIndex: number;
+  hairColorIndex: number;
+  hairStyle: 'short' | 'executive' | 'slick' | 'long' | 'bald';
+  facialHair: 'none' | 'mustache' | 'beard' | 'goatee';
+  suitColorIndex: number;
+  tieColorIndex: number;
+  glasses: 'none' | 'square' | 'metal' | 'round';
+  mood?: 'normal' | 'happy' | 'stressed' | 'tired';
+}
+
 export interface OfficeBuildingOption {
   id: string;
   name: string;

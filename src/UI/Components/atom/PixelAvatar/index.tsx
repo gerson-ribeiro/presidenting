@@ -1,8 +1,10 @@
 import React from 'react';
 import { AvatarWrapper } from './style';
+import type { PresidentCustomization } from '@/Shared/Types';
 
 export interface PixelAvatarProps {
-  seed: number;
+  seed?: number;
+  customization?: PresidentCustomization;
   morale?: number;
   mood?: 'normal' | 'happy' | 'stressed' | 'tired';
   size?: number;
@@ -10,30 +12,78 @@ export interface PixelAvatarProps {
   title?: string;
 }
 
-const skinTones = ['#ffd1b3', '#fcd5b5', '#d4a373', '#a3704c', '#583b28'];
-const hairColors = ['#1e1b18', '#4a2e18', '#d4a373', '#9c3822', '#78716c'];
-const suitColors = ['#1e293b', '#0f172a', '#1e3a8a', '#064e3b', '#4c1d95'];
-const tieColors = ['#dc2626', '#2563eb', '#d97706', '#059669', '#e11d48'];
+export const SKIN_TONES = [
+  { label: 'Clara', color: '#ffd1b3' },
+  { label: 'Bege', color: '#fcd5b5' },
+  { label: 'Morena Clara', color: '#d4a373' },
+  { label: 'Morena Escura', color: '#a3704c' },
+  { label: 'Negra', color: '#583b28' },
+];
+
+export const HAIR_COLORS = [
+  { label: 'Preto', color: '#1e1b18' },
+  { label: 'Castanho', color: '#4a2e18' },
+  { label: 'Loiro', color: '#ca8a04' },
+  { label: 'Ruivo', color: '#b91c1c' },
+  { label: 'Grisalho', color: '#94a3b8' },
+];
+
+export const SUIT_COLORS = [
+  { label: 'Preto Executivo', color: '#0f172a' },
+  { label: 'Azul Marinho', color: '#1e3a8a' },
+  { label: 'Cinza Grafite', color: '#334155' },
+  { label: 'Vinho Presidencial', color: '#881337' },
+  { label: 'Marrom Café', color: '#451a03' },
+];
+
+export const TIE_COLORS = [
+  { label: 'Vermelha Poder', color: '#dc2626' },
+  { label: 'Azul Confiança', color: '#2563eb' },
+  { label: 'Dourada Sucesso', color: '#eab308' },
+  { label: 'Verde Lucro', color: '#059669' },
+  { label: 'Rosa Executiva', color: '#e11d48' },
+];
 
 export const PixelAvatar: React.FC<PixelAvatarProps> = ({
   seed,
+  customization,
   morale = 75,
   mood,
   size = 40,
   className,
   title,
 }) => {
-  const safeSeed = Math.abs(seed) || 1;
-  const skin = skinTones[safeSeed % skinTones.length];
-  const hair = hairColors[(safeSeed * 3) % hairColors.length];
-  const suit = suitColors[(safeSeed * 7) % suitColors.length];
-  const tie = tieColors[(safeSeed * 11) % tieColors.length];
-  const hasGlasses = safeSeed % 3 === 0;
-  const hasMustache = safeSeed % 4 === 0 && safeSeed % 2 !== 0;
+  let skin: string;
+  let hair: string;
+  let suit: string;
+  let tie: string;
+  let hairStyle = 'short';
+  let facialHair = 'none';
+  let glassesType = 'none';
+  const effectiveMood = mood || customization?.mood || (morale >= 65 ? 'happy' : morale < 35 ? 'stressed' : 'normal');
 
-  // Determina expressão da boca
-  const isHappy = mood === 'happy' || (!mood && morale >= 65);
-  const isSad = mood === 'stressed' || mood === 'tired' || (!mood && morale < 35);
+  if (customization) {
+    skin = SKIN_TONES[customization.skinToneIndex % SKIN_TONES.length].color;
+    hair = HAIR_COLORS[customization.hairColorIndex % HAIR_COLORS.length].color;
+    suit = SUIT_COLORS[customization.suitColorIndex % SUIT_COLORS.length].color;
+    tie = TIE_COLORS[customization.tieColorIndex % TIE_COLORS.length].color;
+    hairStyle = customization.hairStyle;
+    facialHair = customization.facialHair;
+    glassesType = customization.glasses;
+  } else {
+    const safeSeed = Math.abs(seed ?? 1) || 1;
+    skin = SKIN_TONES[safeSeed % SKIN_TONES.length].color;
+    hair = HAIR_COLORS[(safeSeed * 3) % HAIR_COLORS.length].color;
+    suit = SUIT_COLORS[(safeSeed * 7) % SUIT_COLORS.length].color;
+    tie = TIE_COLORS[(safeSeed * 11) % TIE_COLORS.length].color;
+    glassesType = safeSeed % 3 === 0 ? 'square' : 'none';
+    facialHair = safeSeed % 4 === 0 && safeSeed % 2 !== 0 ? 'mustache' : 'none';
+    hairStyle = safeSeed % 5 === 0 ? 'executive' : safeSeed % 4 === 0 ? 'slick' : 'short';
+  }
+
+  const isHappy = effectiveMood === 'happy';
+  const isStressed = effectiveMood === 'stressed';
+  const isTired = effectiveMood === 'tired';
 
   return (
     <AvatarWrapper $size={size} className={className} title={title}>
@@ -41,7 +91,7 @@ export const PixelAvatar: React.FC<PixelAvatarProps> = ({
         {/* Fundo sutil de crachá */}
         <rect width="16" height="16" fill="#0f172a" />
 
-        {/* Terno / Roupa (linhas 11 a 15) */}
+        {/* Terno / Roupa (linhas 12 a 15) */}
         <rect x="3" y="12" width="10" height="4" fill={suit} />
         {/* Camisa branca no peito */}
         <rect x="6" y="12" width="4" height="4" fill="#f8fafc" />
@@ -56,45 +106,136 @@ export const PixelAvatar: React.FC<PixelAvatarProps> = ({
         <rect x="4" y="6" width="1" height="4" fill={skin} />
         <rect x="11" y="6" width="1" height="4" fill={skin} />
 
-        {/* Cabelo (linhas 2 a 5) */}
-        <rect x="4" y="2" width="8" height="3" fill={hair} />
-        <rect x="3" y="3" width="2" height="3" fill={hair} />
-        <rect x="11" y="3" width="2" height="3" fill={hair} />
-        {safeSeed % 2 === 0 && <rect x="5" y="5" width="2" height="1" fill={hair} />}
+        {/* Cabelo conforme o estilo */}
+        {hairStyle === 'bald' && (
+          <>
+            <rect x="3" y="5" width="1" height="3" fill={hair} />
+            <rect x="12" y="5" width="1" height="3" fill={hair} />
+          </>
+        )}
+        {hairStyle === 'short' && (
+          <>
+            <rect x="4" y="2" width="8" height="3" fill={hair} />
+            <rect x="3" y="3" width="2" height="3" fill={hair} />
+            <rect x="11" y="3" width="2" height="3" fill={hair} />
+          </>
+        )}
+        {hairStyle === 'executive' && (
+          <>
+            <rect x="4" y="2" width="8" height="3" fill={hair} />
+            <rect x="3" y="3" width="2" height="4" fill={hair} />
+            <rect x="11" y="3" width="2" height="2" fill={hair} />
+            <rect x="5" y="4" width="3" height="1" fill={hair} />
+          </>
+        )}
+        {hairStyle === 'slick' && (
+          <>
+            <rect x="4" y="2" width="8" height="2" fill={hair} />
+            <rect x="3" y="3" width="2" height="3" fill={hair} />
+            <rect x="11" y="3" width="2" height="3" fill={hair} />
+            <rect x="5" y="3" width="6" height="1" fill="#000000" opacity="0.3" />
+          </>
+        )}
+        {hairStyle === 'long' && (
+          <>
+            <rect x="4" y="2" width="8" height="3" fill={hair} />
+            <rect x="3" y="3" width="2" height="7" fill={hair} />
+            <rect x="11" y="3" width="2" height="7" fill={hair} />
+          </>
+        )}
+
+        {/* Sobrancelhas de estresse / choque */}
+        {isStressed && (
+          <>
+            <rect x="5" y="5" width="2" height="1" fill="#0f172a" />
+            <rect x="9" y="5" width="2" height="1" fill="#0f172a" />
+          </>
+        )}
 
         {/* Olhos (linha 7) */}
-        {!hasGlasses ? (
+        {glassesType === 'none' ? (
           <>
             <rect x="6" y="7" width="1" height="1" fill="#0f172a" />
             <rect x="9" y="7" width="1" height="1" fill="#0f172a" />
           </>
-        ) : (
-          /* Óculos Executivos */
+        ) : glassesType === 'metal' ? (
           <>
-            <rect x="5" y="6" width="3" height="3" fill="none" stroke="#38bdf8" strokeWidth="0.8" />
-            <rect x="8" y="6" width="3" height="3" fill="none" stroke="#38bdf8" strokeWidth="0.8" />
+            <rect x="5" y="6" width="3" height="3" fill="none" stroke="#94a3b8" strokeWidth="0.8" />
+            <rect x="8" y="6" width="3" height="3" fill="none" stroke="#94a3b8" strokeWidth="0.8" />
+            <rect x="6" y="7" width="1" height="1" fill="#0f172a" />
+            <rect x="9" y="7" width="1" height="1" fill="#0f172a" />
+          </>
+        ) : glassesType === 'round' ? (
+          <>
+            <circle cx="6.5" cy="7.5" r="1.3" fill="none" stroke="#eab308" strokeWidth="0.8" />
+            <circle cx="9.5" cy="7.5" r="1.3" fill="none" stroke="#eab308" strokeWidth="0.8" />
+            <rect x="6" y="7" width="1" height="1" fill="#0f172a" />
+            <rect x="9" y="7" width="1" height="1" fill="#0f172a" />
+          </>
+        ) : (
+          /* Square preto */
+          <>
+            <rect x="5" y="6" width="3" height="3" fill="none" stroke="#000000" strokeWidth="1" />
+            <rect x="8" y="6" width="3" height="3" fill="none" stroke="#000000" strokeWidth="1" />
             <rect x="6" y="7" width="1" height="1" fill="#0f172a" />
             <rect x="9" y="7" width="1" height="1" fill="#0f172a" />
           </>
         )}
 
-        {/* Bigode (se houver) */}
-        {hasMustache && <rect x="6" y="9" width="4" height="1" fill={hair} />}
+        {/* Gota de suor frio na têmpora em momentos de choque ou estresse financeiro */}
+        {isStressed && (
+          <>
+            <rect x="12" y="5" width="1" height="2" fill="#38bdf8" />
+            <rect x="13" y="6" width="1" height="2" fill="#0284c7" />
+          </>
+        )}
 
-        {/* Boca (linha 10) baseada no moral */}
+        {/* Bochechas coradas no sucesso */}
+        {isHappy && (
+          <>
+            <rect x="4" y="8" width="1" height="1" fill="#fb7185" opacity="0.6" />
+            <rect x="11" y="8" width="1" height="1" fill="#fb7185" opacity="0.6" />
+          </>
+        )}
+
+        {/* Barba / Bigode */}
+        {facialHair === 'mustache' && <rect x="6" y="9" width="4" height="1" fill={hair} />}
+        {facialHair === 'beard' && (
+          <>
+            <rect x="5" y="10" width="6" height="2" fill={hair} />
+            <rect x="4" y="9" width="1" height="2" fill={hair} />
+            <rect x="11" y="9" width="1" height="2" fill={hair} />
+          </>
+        )}
+        {facialHair === 'goatee' && (
+          <>
+            <rect x="7" y="10" width="2" height="2" fill={hair} />
+            <rect x="6" y="9" width="4" height="1" fill={hair} />
+          </>
+        )}
+
+        {/* Boca baseada no humor */}
         {isHappy ? (
           <>
-            <rect x="7" y="10" width="2" height="1" fill="#881337" />
-            <rect x="6" y="9" width="1" height="1" fill="#881337" />
-            <rect x="9" y="9" width="1" height="1" fill="#881337" />
+            <rect x="6" y="9" width="4" height="2" fill="#881337" />
+            <rect x="7" y="9" width="2" height="1" fill="#ffffff" />
           </>
-        ) : isSad ? (
+        ) : isStressed ? (
+          /* Boca tensa / aberta de preocupação */
           <>
-            <rect x="7" y="9" width="2" height="1" fill="#881337" />
-            <rect x="6" y="10" width="1" height="1" fill="#881337" />
-            <rect x="9" y="10" width="1" height="1" fill="#881337" />
+            <rect x="6" y="10" width="4" height="1" fill="#881337" />
+            <rect x="6" y="11" width="1" height="1" fill="#881337" />
+            <rect x="9" y="11" width="1" height="1" fill="#881337" />
+          </>
+        ) : isTired ? (
+          /* Boca caída de cansaço */
+          <>
+            <rect x="7" y="10" width="2" height="1" fill="#881337" />
+            <rect x="6" y="11" width="1" height="1" fill="#881337" />
+            <rect x="9" y="11" width="1" height="1" fill="#881337" />
           </>
         ) : (
+          /* Normal / Neutro confiante */
           <rect x="7" y="10" width="2" height="1" fill="#881337" />
         )}
       </svg>

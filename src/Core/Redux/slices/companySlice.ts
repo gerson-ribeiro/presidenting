@@ -7,10 +7,12 @@ import type {
   DelegationDirective,
   OfficeBuildingOption,
   SalesChannel,
+  PresidentCustomization,
 } from '@/Shared/Types';
 
 export interface CompanyState {
   name: string;
+  president: PresidentCustomization;
   level: number;
   xp: number;
   xpToNextLevel: number;
@@ -98,8 +100,21 @@ const initialDelegations: Record<DepartmentType, DepartmentDelegation> = {
   Juridico: { department: 'Juridico', assignedLeaderId: null, activeDirectives: [] },
 };
 
+const defaultPresident: PresidentCustomization = {
+  name: 'Roberto Silva',
+  skinToneIndex: 1,
+  hairColorIndex: 0,
+  hairStyle: 'executive',
+  facialHair: 'none',
+  suitColorIndex: 1,
+  tieColorIndex: 0,
+  glasses: 'none',
+  mood: 'normal',
+};
+
 const initialState: CompanyState = {
   name: 'Presidenting Corp',
+  president: defaultPresident,
   level: 1,
   xp: 0,
   xpToNextLevel: 1000,
@@ -130,6 +145,7 @@ export const companySlice = createSlice({
       state,
       action: PayloadAction<{
         name: string;
+        president: PresidentCustomization;
         officeBuilding: OfficeBuildingOption;
         salesChannel: SalesChannel;
         workstations: Workstation[];
@@ -137,6 +153,7 @@ export const companySlice = createSlice({
       }>
     ) => {
       state.name = action.payload.name;
+      state.president = action.payload.president;
       state.officeBuilding = action.payload.officeBuilding;
       state.salesChannel = action.payload.salesChannel;
       state.workstations = action.payload.workstations;
@@ -144,6 +161,9 @@ export const companySlice = createSlice({
       state.level = 1;
       state.xp = 0;
       state.reputation = action.payload.officeBuilding.prestigeLevel * 25;
+    },
+    updatePresidentMood: (state, action: PayloadAction<'normal' | 'happy' | 'stressed' | 'tired'>) => {
+      state.president.mood = action.payload;
     },
     addXP: (state, action: PayloadAction<number>) => {
       state.xp += action.payload;
@@ -235,6 +255,7 @@ export const companySlice = createSlice({
 export const {
   setCompanyName,
   setupNewCompany,
+  updatePresidentMood,
   addXP,
   buyWorkstation,
   repairWorkstation,

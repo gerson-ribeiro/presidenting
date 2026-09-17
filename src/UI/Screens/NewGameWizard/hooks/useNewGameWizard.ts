@@ -1,21 +1,28 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useAppDispatch } from '@/Core/Hooks/useRedux';
 import { setupNewCompany } from '@/Core/Redux/slices/companySlice';
 import { setInitialFinance } from '@/Core/Redux/slices/financeSlice';
 import { setInitialEmployees } from '@/Core/Redux/slices/employeeSlice';
 import { setScreenMode, advanceToNextDay } from '@/Core/Redux/slices/gameSlice';
-import type { OfficeBuildingOption, SalesChannel, Product, Employee, Workstation } from '@/Shared/Types';
+import type {
+  OfficeBuildingOption,
+  SalesChannel,
+  Product,
+  Employee,
+  Workstation,
+  PresidentCustomization,
+} from '@/Shared/Types';
 
 export const OFFICE_OPTIONS: OfficeBuildingOption[] = [
   {
     id: 'office-garagem',
     name: 'Garagem Suburbana',
-    description: 'Espaço improvisado de baixo custo. Ideal para quem quer economizar cada centavo no início.',
+    description: 'Espaço improvisado de baixo custo. Ideal para economizar cada centavo no início.',
     monthlyRent: 900,
     maxDesks: 3,
     initialDeposit: 900,
     prestigeLevel: 1,
-    perks: ['Aluguel mais barato do mercado', 'Sem taxas de condomínio comercial', 'Capacidade modesta (3 mesas)'],
+    perks: ['Aluguel mais barato do mercado', 'Sem condomínio comercial', 'Capacidade modesta (3 mesas)'],
   },
   {
     id: 'office-centro',
@@ -157,22 +164,38 @@ export const INITIAL_CANDIDATES: Employee[] = [
 export const useNewGameWizard = () => {
   const dispatch = useAppDispatch();
 
-  // Wizard Step (1 to 5)
+  // Wizard Step (1 to 6)
   const [currentStep, setCurrentStep] = useState<number>(1);
 
-  // Step 1: Company Name & Office
+  // Step 1: President Customization
+  const [president, setPresident] = useState<PresidentCustomization>({
+    name: 'Dr. Roberto Albuquerque',
+    skinToneIndex: 1,
+    hairColorIndex: 0,
+    hairStyle: 'executive',
+    facialHair: 'none',
+    suitColorIndex: 1,
+    tieColorIndex: 0,
+    glasses: 'none',
+    mood: 'normal',
+  });
+
+  // Step 2: Company Name & Office
   const [companyName, setCompanyName] = useState<string>('Minha Empresa S/A');
   const [selectedOffice, setSelectedOffice] = useState<OfficeBuildingOption>(OFFICE_OPTIONS[1]);
 
-  // Step 2: Products & Sales Channel
+  // Step 3: Products & Sales Channel
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>(['prod-1', 'prod-2']);
   const [salesChannel, setSalesChannel] = useState<SalesChannel>('online');
 
-  // Step 3: Desks & Workstations
+  // Step 4: Desks & Workstations
   const [desksToBuy, setDesksToBuy] = useState<number>(2);
 
-  // Step 4: Employees
+  // Step 5: Employees
   const [selectedCandidateIds, setSelectedCandidateIds] = useState<string[]>(['emp-init-1', 'emp-init-2']);
+
+  // Modal de Capacidade de Mesas Insuficiente
+  const [isInsufficientDesksModalOpen, setIsInsufficientDesksModalOpen] = useState<boolean>(false);
 
   // Costs calculation
   const STARTING_LOAN = 50000;
@@ -182,11 +205,51 @@ export const useNewGameWizard = () => {
   const totalUpfrontCost = depositCost + desksCost;
   const remainingCash = STARTING_LOAN - totalUpfrontCost;
 
+  // Reatividade de Expressão do Avatar do Presidente
+  const currentPresidentMood = useMemo<NonNullable<PresidentCustomization['mood']>>(() => {
+    if (isInsufficientDesksModalOpen) return 'stressed';
+    if (currentStep === 1) return president.mood || 'normal';
+    if (currentStep === 2) {
+      if (selectedOffice.id === 'office-paulista') return 'happy';
+      if (selectedOffice.id === 'office-garagem') return 'stressed';
+      return 'normal';
+    }
+    if (currentStep === 3) {
+      return selectedProductIds.length >= 2 ? 'happy' : 'normal';
+    }
+    if (currentStep === 4) {
+      return remainingCash < 41000 ? 'stressed' : 'normal';
+    }
+    if (currentStep === 5) {
+      return selectedCandidateIds.length === desksToBuy ? 'happy' : 'normal';
+    }
+    if (currentStep === 6) {
+      return 'happy';
+    }
+    return 'normal';
+  }, [
+    currentStep,
+    isInsufficientDesksModalOpen,
+    president.mood,
+    selectedOffice.id,
+    selectedProductIds.length,
+    remainingCash,
+    selectedCandidateIds.length,
+    desksToBuy,
+  ]);
+
   // Handlers
+  const updatePresidentField = <K extends keyof PresidentCustomization>(
+    field: K,
+    value: PresidentCustomization[K]
+  ) => {
+    setPresident((prev) => ({ ...prev, [field]: value }));
+  };
+
   const handleToggleProduct = (id: string) => {
     setSelectedProductIds((prev) => {
       if (prev.includes(id)) {
-        if (prev.length <= 1) return prev; // At least one product required
+        if (prev.length <= 1) return prev;
         return prev.filter((p) => p !== id);
       }
       return [...prev, id];
@@ -196,35 +259,43 @@ export const useNewGameWizard = () => {
   const handleToggleCandidate = (id: string) => {
     setSelectedCandidateIds((prev) => {
       if (prev.includes(id)) {
-        if (prev.length <= 1) return prev; // At least one employee
+        if (prev.length <= 1) return prev;
         return prev.filter((c) => c !== id);
       }
       if (prev.length >= desksToBuy) {
-        alert(`Você só tem ${desksToBuy} mesa(s) comprada(s). Aumente a compra de mesas na etapa anterior para contratar mais funcionários!`);
+        setIsInsufficientDesksModalOpen(true);
         return prev;
       }
       return [...prev, id];
     });
   };
 
+  const handleCloseInsufficientModal = () => {
+    setIsInsufficientDesksModalOpen(false);
+  };
+
   const handleNextStep = () => {
     if (currentStep === 1) {
-      if (!companyName.trim()) {
-        alert('Por favor, informe o nome da sua empresa.');
+      if (!president.name.trim()) {
+        alert('Por favor, informe o nome do Presidente.');
         return;
       }
-      // Ensure desks don't exceed max desks of new office
+    }
+    if (currentStep === 2) {
+      if (!companyName.trim()) {
+        alert('Por favor, informe a Razão Social da empresa.');
+        return;
+      }
       if (desksToBuy > selectedOffice.maxDesks) {
         setDesksToBuy(selectedOffice.maxDesks);
       }
     }
-    if (currentStep === 3) {
-      // Ensure selected candidates don't exceed desks bought
+    if (currentStep === 4) {
       if (selectedCandidateIds.length > desksToBuy) {
         setSelectedCandidateIds(selectedCandidateIds.slice(0, desksToBuy));
       }
     }
-    setCurrentStep((prev) => Math.min(5, prev + 1));
+    setCurrentStep((prev) => Math.min(6, prev + 1));
   };
 
   const handlePrevStep = () => {
@@ -273,6 +344,10 @@ export const useNewGameWizard = () => {
     dispatch(
       setupNewCompany({
         name: companyName,
+        president: {
+          ...president,
+          mood: 'happy',
+        },
         officeBuilding: selectedOffice,
         salesChannel,
         workstations,
@@ -293,12 +368,15 @@ export const useNewGameWizard = () => {
     dispatch(setInitialEmployees(hiredEmployees));
 
     // 7. Advance time & switch to dashboard
-    dispatch(advanceToNextDay()); // Day 1, planning mode
+    dispatch(advanceToNextDay());
     dispatch(setScreenMode('game_dashboard'));
   };
 
   return {
     currentStep,
+    president,
+    updatePresidentField,
+    currentPresidentMood,
     companyName,
     setCompanyName,
     selectedOffice,
@@ -311,9 +389,10 @@ export const useNewGameWizard = () => {
     setDesksToBuy,
     selectedCandidateIds,
     handleToggleCandidate,
+    isInsufficientDesksModalOpen,
+    handleCloseInsufficientModal,
     depositCost,
     desksCost,
-    totalUpfrontCost,
     remainingCash,
     handleNextStep,
     handlePrevStep,

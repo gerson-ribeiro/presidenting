@@ -7,10 +7,20 @@ import {
   WizardBody,
   SelectionCard,
   WizardFooter,
+  ReactionBanner,
+  ColorPickerButton,
+  OptionSelectButton,
 } from './style';
 import { PixelButton } from '@/UI/Components/atom/PixelButton';
 import { PixelBadge } from '@/UI/Components/atom/PixelBadge';
-import { PixelAvatar } from '@/UI/Components/atom/PixelAvatar';
+import {
+  PixelAvatar,
+  SKIN_TONES,
+  HAIR_COLORS,
+  SUIT_COLORS,
+  TIE_COLORS,
+} from '@/UI/Components/atom/PixelAvatar';
+import { InsufficientDesksModal } from '@/UI/Components/organisms/InsufficientDesksModal';
 import {
   useNewGameWizard,
   OFFICE_OPTIONS,
@@ -30,12 +40,18 @@ import {
   Sparkles,
   DollarSign,
   Briefcase,
-  AlertCircle,
+  User,
+  Smile,
+  Frown,
+  Meh,
 } from 'lucide-react';
 
 export const NewGameWizardTemplate: React.FC = () => {
   const {
     currentStep,
+    president,
+    updatePresidentField,
+    currentPresidentMood,
     companyName,
     setCompanyName,
     selectedOffice,
@@ -48,6 +64,8 @@ export const NewGameWizardTemplate: React.FC = () => {
     setDesksToBuy,
     selectedCandidateIds,
     handleToggleCandidate,
+    isInsufficientDesksModalOpen,
+    handleCloseInsufficientModal,
     depositCost,
     desksCost,
     remainingCash,
@@ -58,12 +76,42 @@ export const NewGameWizardTemplate: React.FC = () => {
   } = useNewGameWizard();
 
   const stepsList = [
-    '1. Sede & Imóvel',
-    '2. Produtos & Canal',
-    '3. Mobília & PCs',
-    '4. Equipe CLT',
-    '5. Inauguração',
+    '1. Criar Presidente',
+    '2. Sede & Imóvel',
+    '3. Produtos & Canal',
+    '4. Mobília & PCs',
+    '5. Equipe CLT',
+    '6. Inauguração',
   ];
+
+  const getPresidentReactionText = () => {
+    switch (currentStep) {
+      case 2:
+        if (selectedOffice.id === 'office-paulista') {
+          return 'Andar na Paulista! Vista executiva digna de um império bilionário!';
+        }
+        if (selectedOffice.id === 'office-garagem') {
+          return 'Garagem suburbana? Bem... Toda grande startup começou numa garagem humilde!';
+        }
+        return 'Conjunto comercial no Centro. Ótimo equilíbrio entre custos fixos e mobilidade!';
+      case 3:
+        return 'Catálogo definido e canal estratégico alinhado para gerar receita imediata!';
+      case 4:
+        if (remainingCash < 41000) {
+          return 'Cuidado com os gastos... Cada estação consome nossa reserva de giro do empréstimo!';
+        }
+        return 'Estações de trabalho nos rigorosos padrões de ergonomia e fiscalização CLT.';
+      case 5:
+        if (selectedCandidateIds.length === desksToBuy) {
+          return 'Equipe completa e alocada! Nenhuma mesa ociosa no expediente.';
+        }
+        return `Ainda temos ${desksToBuy - selectedCandidateIds.length} mesa(s) livre(s) para novas contratações.`;
+      case 6:
+        return 'Tudo pronto para o grande momento! Vamos cortar a faixa e iniciar o expediente!';
+      default:
+        return 'Pronto para liderar a empresa na selva tributária brasileira!';
+    }
+  };
 
   return (
     <WizardContainer>
@@ -75,10 +123,10 @@ export const NewGameWizardTemplate: React.FC = () => {
           </div>
           <div>
             <h2 className="font-pixel text-xs sm:text-sm text-white">
-              PLANO DE NEGÓCIOS & CRIAÇÃO DA EMPRESA
+              PLANO DE NEGÓCIOS & CRIAÇÃO DO PRESIDENTE
             </h2>
             <p className="font-screen text-[10px] text-slate-400">
-              Configure os pilares da sua empresa antes de assumir a presidência.
+              Personalize seu personagem e estruture os alicerces da sua corporação.
             </p>
           </div>
         </div>
@@ -101,12 +149,254 @@ export const NewGameWizardTemplate: React.FC = () => {
 
       {/* Body Content by Step */}
       <WizardBody>
-        {/* STEP 1: Sede & Nome */}
+        {/* Reaction Banner for Steps 2 to 6 */}
+        {currentStep > 1 && (
+          <ReactionBanner>
+            <PixelAvatar
+              customization={president}
+              mood={currentPresidentMood}
+              size={48}
+            />
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-pixel text-[10px] text-amber-300 truncate">
+                  {president.name} (Presidente)
+                </span>
+                <PixelBadge bg={currentPresidentMood === 'happy' ? '#16a34a' : currentPresidentMood === 'stressed' ? '#dc2626' : '#0284c7'}>
+                  {currentPresidentMood === 'happy' ? 'Confiante' : currentPresidentMood === 'stressed' ? 'Preocupado' : 'Focado'}
+                </PixelBadge>
+              </div>
+              <p className="font-screen text-xs text-slate-300 mt-0.5 italic truncate">
+                &ldquo;{getPresidentReactionText()}&rdquo;
+              </p>
+            </div>
+          </ReactionBanner>
+        )}
+
+        {/* STEP 1: Customização do Presidente */}
         {currentStep === 1 && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+            {/* Live Preview Card */}
+            <div className="bg-slate-900 border-4 border-yellow-500/80 p-6 flex flex-col items-center text-center shadow-xl">
+              <span className="font-pixel text-[9px] text-amber-400 uppercase tracking-wider mb-2">
+                CRACHÁ EXECUTIVO DA PRESIDÊNCIA
+              </span>
+
+              <div className="p-3 bg-slate-950 border-2 border-slate-700 my-2 shadow-inner">
+                <PixelAvatar
+                  customization={president}
+                  mood={president.mood || 'normal'}
+                  size={112}
+                />
+              </div>
+
+              <h3 className="font-pixel text-sm text-white mt-3 truncate max-w-[240px]">
+                {president.name || 'Presidente'}
+              </h3>
+              <span className="font-screen text-xs text-amber-300 mt-0.5">
+                Diretor-Presidente & Fundador
+              </span>
+
+              <div className="flex items-center gap-2 mt-4 pt-3 border-t border-slate-800 w-full justify-center">
+                <span className="font-screen text-[10px] text-slate-400">Testar Expressão:</span>
+                <button
+                  onClick={() => updatePresidentField('mood', 'normal')}
+                  className={`p-1.5 border ${president.mood === 'normal' ? 'bg-sky-600 border-sky-300' : 'bg-slate-800 border-slate-600'}`}
+                  title="Neutro / Focado"
+                >
+                  <Meh size={14} className="text-white" />
+                </button>
+                <button
+                  onClick={() => updatePresidentField('mood', 'happy')}
+                  className={`p-1.5 border ${president.mood === 'happy' ? 'bg-emerald-600 border-emerald-300' : 'bg-slate-800 border-slate-600'}`}
+                  title="Sorridente / Otimista"
+                >
+                  <Smile size={14} className="text-white" />
+                </button>
+                <button
+                  onClick={() => updatePresidentField('mood', 'stressed')}
+                  className={`p-1.5 border ${president.mood === 'stressed' ? 'bg-rose-600 border-rose-300' : 'bg-slate-800 border-slate-600'}`}
+                  title="Estressado / Choque com suor"
+                >
+                  <Frown size={14} className="text-white" />
+                </button>
+              </div>
+            </div>
+
+            {/* Customizer Controls (2 Columns on MD) */}
+            <div className="md:col-span-2 bg-slate-900 border-2 border-slate-700 p-5 flex flex-col gap-4">
+              <div>
+                <label className="font-pixel text-xs text-sky-400 block mb-2">
+                  NOME DO PRESIDENTE:
+                </label>
+                <input
+                  type="text"
+                  value={president.name}
+                  onChange={(e) => updatePresidentField('name', e.target.value)}
+                  placeholder="Ex: Dr. Roberto Albuquerque"
+                  className="w-full bg-slate-950 border-2 border-slate-600 px-3 py-2 text-white font-pixel text-xs focus:border-yellow-400 outline-none"
+                  maxLength={30}
+                />
+              </div>
+
+              {/* Tom de Pele */}
+              <div>
+                <span className="font-pixel text-[10px] text-slate-300 block mb-1.5">
+                  TOM DE PELE:
+                </span>
+                <div className="flex gap-2">
+                  {SKIN_TONES.map((tone, idx) => (
+                    <ColorPickerButton
+                      key={idx}
+                      $color={tone.color}
+                      $isSelected={president.skinToneIndex === idx}
+                      onClick={() => updatePresidentField('skinToneIndex', idx)}
+                      title={tone.label}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {/* Estilo de Cabelo */}
+              <div>
+                <span className="font-pixel text-[10px] text-slate-300 block mb-1.5">
+                  ESTILO DE CABELO:
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      { id: 'short', label: 'Curto' },
+                      { id: 'executive', label: 'Executivo' },
+                      { id: 'slick', label: 'Penteado' },
+                      { id: 'long', label: 'Longo' },
+                      { id: 'bald', label: 'Calvo' },
+                    ] as const
+                  ).map((style) => (
+                    <OptionSelectButton
+                      key={style.id}
+                      $isSelected={president.hairStyle === style.id}
+                      onClick={() => updatePresidentField('hairStyle', style.id)}
+                    >
+                      {style.label}
+                    </OptionSelectButton>
+                  ))}
+                </div>
+              </div>
+
+              {/* Cor do Cabelo */}
+              <div>
+                <span className="font-pixel text-[10px] text-slate-300 block mb-1.5">
+                  COR DO CABELO:
+                </span>
+                <div className="flex gap-2">
+                  {HAIR_COLORS.map((hair, idx) => (
+                    <ColorPickerButton
+                      key={idx}
+                      $color={hair.color}
+                      $isSelected={president.hairColorIndex === idx}
+                      onClick={() => updatePresidentField('hairColorIndex', idx)}
+                      title={hair.label}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {/* Barba / Bigode */}
+              <div>
+                <span className="font-pixel text-[10px] text-slate-300 block mb-1.5">
+                  BARBA & BIGODE:
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      { id: 'none', label: 'Nenhum' },
+                      { id: 'mustache', label: 'Bigode' },
+                      { id: 'beard', label: 'Barba Cerrada' },
+                      { id: 'goatee', label: 'Cavanhaque' },
+                    ] as const
+                  ).map((beard) => (
+                    <OptionSelectButton
+                      key={beard.id}
+                      $isSelected={president.facialHair === beard.id}
+                      onClick={() => updatePresidentField('facialHair', beard.id)}
+                    >
+                      {beard.label}
+                    </OptionSelectButton>
+                  ))}
+                </div>
+              </div>
+
+              {/* Cor do Paletó / Terno */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <span className="font-pixel text-[10px] text-slate-300 block mb-1.5">
+                    COR DO TERNO:
+                  </span>
+                  <div className="flex gap-2">
+                    {SUIT_COLORS.map((suit, idx) => (
+                      <ColorPickerButton
+                        key={idx}
+                        $color={suit.color}
+                        $isSelected={president.suitColorIndex === idx}
+                        onClick={() => updatePresidentField('suitColorIndex', idx)}
+                        title={suit.label}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="font-pixel text-[10px] text-slate-300 block mb-1.5">
+                    COR DA GRAVATA:
+                  </span>
+                  <div className="flex gap-2">
+                    {TIE_COLORS.map((tie, idx) => (
+                      <ColorPickerButton
+                        key={idx}
+                        $color={tie.color}
+                        $isSelected={president.tieColorIndex === idx}
+                        onClick={() => updatePresidentField('tieColorIndex', idx)}
+                        title={tie.label}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Óculos */}
+              <div>
+                <span className="font-pixel text-[10px] text-slate-300 block mb-1.5">
+                  ÓCULOS EXECUTIVOS:
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      { id: 'none', label: 'Sem Óculos' },
+                      { id: 'square', label: 'Armação Quadrada' },
+                      { id: 'metal', label: 'Armação Metálica' },
+                      { id: 'round', label: 'Redondos Vintage' },
+                    ] as const
+                  ).map((glass) => (
+                    <OptionSelectButton
+                      key={glass.id}
+                      $isSelected={president.glasses === glass.id}
+                      onClick={() => updatePresidentField('glasses', glass.id)}
+                    >
+                      {glass.label}
+                    </OptionSelectButton>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 2: Sede & Razão Social */}
+        {currentStep === 2 && (
           <div className="flex flex-col gap-5">
             <div className="bg-slate-900 border-2 border-slate-700 p-4">
               <label className="font-pixel text-xs text-sky-400 block mb-2">
-                NOME DA SUA EMPRESA:
+                RAZÃO SOCIAL / NOME DA EMPRESA:
               </label>
               <input
                 type="text"
@@ -190,8 +480,8 @@ export const NewGameWizardTemplate: React.FC = () => {
           </div>
         )}
 
-        {/* STEP 2: Produtos & Canal */}
-        {currentStep === 2 && (
+        {/* STEP 3: Produtos & Canal */}
+        {currentStep === 3 && (
           <div className="flex flex-col gap-6">
             <div>
               <h3 className="font-pixel text-xs text-white mb-2 flex items-center gap-2">
@@ -303,8 +593,8 @@ export const NewGameWizardTemplate: React.FC = () => {
           </div>
         )}
 
-        {/* STEP 3: Mobília & Infraestrutura */}
-        {currentStep === 3 && (
+        {/* STEP 4: Mobília & Infraestrutura */}
+        {currentStep === 4 && (
           <div className="flex flex-col gap-6">
             <div>
               <h3 className="font-pixel text-xs text-white mb-2 flex items-center gap-2">
@@ -378,8 +668,8 @@ export const NewGameWizardTemplate: React.FC = () => {
           </div>
         )}
 
-        {/* STEP 4: Recrutamento Inicial */}
-        {currentStep === 4 && (
+        {/* STEP 5: Recrutamento Inicial */}
+        {currentStep === 5 && (
           <div className="flex flex-col gap-4">
             <div>
               <h3 className="font-pixel text-xs text-white mb-1 flex items-center gap-2">
@@ -387,7 +677,7 @@ export const NewGameWizardTemplate: React.FC = () => {
                 RECRUTAMENTO DA EQUIPE INICIAL CLT:
               </h3>
               <p className="font-screen text-xs text-slate-400">
-                Você comprou {desksToBuy} mesa(s). Selecione até {desksToBuy} colaborador(es) para começar as operações.
+                Você comprou <strong>{desksToBuy} mesa(s)</strong>. Selecione até {desksToBuy} colaborador(es) para começar as operações.
               </p>
             </div>
 
@@ -440,18 +730,11 @@ export const NewGameWizardTemplate: React.FC = () => {
                 );
               })}
             </div>
-
-            {selectedCandidateIds.length > desksToBuy && (
-              <div className="p-3 bg-rose-950 border border-rose-600 flex items-center gap-2 text-rose-300 font-screen text-xs">
-                <AlertCircle size={16} />
-                Atenção: Você tem mais candidatos selecionados ({selectedCandidateIds.length}) do que mesas compradas ({desksToBuy}).
-              </div>
-            )}
           </div>
         )}
 
-        {/* STEP 5: Resumo e Inauguração */}
-        {currentStep === 5 && (
+        {/* STEP 6: Resumo e Inauguração */}
+        {currentStep === 6 && (
           <div className="flex flex-col gap-5">
             <div className="p-4 bg-gradient-to-r from-amber-950/40 via-slate-900 to-sky-950/40 border-2 border-yellow-500 text-center">
               <Sparkles size={28} className="text-yellow-400 mx-auto mb-1 animate-bounce" />
@@ -469,6 +752,12 @@ export const NewGameWizardTemplate: React.FC = () => {
                   ESTRUTURA CORPORATIVA
                 </h4>
                 <div className="font-screen text-xs space-y-2 text-slate-300">
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-400">Presidente / Fundador:</span>
+                    <span className="text-amber-300 font-bold flex items-center gap-1.5">
+                      <User size={12} /> {president.name}
+                    </span>
+                  </div>
                   <div className="flex justify-between">
                     <span className="text-slate-400">Razão Social:</span>
                     <span className="text-white font-bold">{companyName}</span>
@@ -537,7 +826,7 @@ export const NewGameWizardTemplate: React.FC = () => {
         </div>
 
         <div>
-          {currentStep < 5 ? (
+          {currentStep < 6 ? (
             <PixelButton variant="success" size="md" onClick={handleNextStep}>
               Próxima Etapa <ChevronRight size={14} className="inline ml-1" />
             </PixelButton>
@@ -548,6 +837,14 @@ export const NewGameWizardTemplate: React.FC = () => {
           )}
         </div>
       </WizardFooter>
+
+      {/* Modal de Alerta com Efeito Shake para Capacidade de Mesas Insuficiente */}
+      <InsufficientDesksModal
+        isOpen={isInsufficientDesksModalOpen}
+        desksCount={desksToBuy}
+        presidentCustomization={president}
+        onClose={handleCloseInsufficientModal}
+      />
     </WizardContainer>
   );
 };

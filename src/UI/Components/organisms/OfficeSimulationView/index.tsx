@@ -143,15 +143,20 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
               </div>
 
               <div className="my-2 flex items-center justify-center">
-                <PixelAvatar seed={777} size={48} mood="happy" />
+                <PixelAvatar
+                  customization={company.president}
+                  seed={company.president ? undefined : 777}
+                  size={54}
+                  mood={company.president?.mood || 'normal'}
+                />
               </div>
 
               <div className="w-full bg-slate-900 border border-amber-700/60 p-1.5 text-center mt-1">
                 <span className="font-pixel text-[9px] text-amber-300 block truncate">
-                  {company.name}
+                  {company.president?.name || 'Presidente Executivo'}
                 </span>
                 <span className="font-screen text-[8px] text-slate-400">
-                  Nível de Governança: {company.level}
+                  {company.name} • Nível {company.level}
                 </span>
               </div>
             </div>

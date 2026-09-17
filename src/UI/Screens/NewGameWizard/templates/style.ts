@@ -74,3 +74,38 @@ export const SelectionCard = styled.div<{ $isSelected: boolean }>`
 export const WizardFooter = styled.footer.attrs({
   className: 'bg-slate-900 border-t-4 border-slate-700 px-6 py-4 flex items-center justify-between gap-4 mt-auto shadow-xl',
 })``;
+
+export const ReactionBanner = styled.div.attrs({
+  className: 'bg-slate-900/90 border-2 border-slate-700 p-3 flex items-center gap-3 shadow-md',
+})``;
+
+export const ColorPickerButton = styled.button<{ $color: string; $isSelected: boolean }>`
+  width: 28px;
+  height: 28px;
+  background-color: ${(props) => props.$color};
+  border: 2px solid ${(props) => (props.$isSelected ? '#fde047' : '#000000')};
+  box-shadow: ${(props) => (props.$isSelected ? '0 0 8px #fde047' : '1px 1px 0 #000000')};
+  cursor: pointer;
+  transition: transform 0.1s ease;
+
+  &:hover {
+    transform: scale(1.15);
+  }
+`;
+
+export const OptionSelectButton = styled.button<{ $isSelected: boolean }>`
+  font-family: 'Press Start 2P', monospace;
+  font-size: 8px;
+  padding: 6px 10px;
+  background-color: ${(props) => (props.$isSelected ? '#0284c7' : '#1e293b')};
+  color: ${(props) => (props.$isSelected ? '#ffffff' : '#94a3b8')};
+  border: 2px solid ${(props) => (props.$isSelected ? '#38bdf8' : '#334155')};
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    border-color: #38bdf8;
+    color: #ffffff;
+  }
+`;
+
