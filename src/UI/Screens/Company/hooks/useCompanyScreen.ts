@@ -78,13 +78,13 @@ export const useCompanyScreen = () => {
   }, [dispatch, game.time]);
 
   const handleBuyDesk = useCallback(() => {
-    const cost = 1500;
+    const cost = 800;
     if (finance.cash < cost) {
       dispatch(
         addNotification({
           time: { day: game.time.day, hour: game.time.hour },
           title: 'Saldo Insuficiente',
-          message: 'Você precisa de pelo menos R$ 1.500 para comprar uma nova estação de trabalho.',
+          message: 'Você precisa de pelo menos R$ 800 para comprar uma nova estação de trabalho.',
           type: 'danger',
         })
       );
@@ -112,13 +112,13 @@ export const useCompanyScreen = () => {
   }, [dispatch, finance.cash, game.time]);
 
   const handleRepairDesk = useCallback((deskId: string) => {
-    const cost = 350;
+    const cost = 150;
     if (finance.cash < cost) {
       dispatch(
         addNotification({
           time: { day: game.time.day, hour: game.time.hour },
           title: 'Saldo Insuficiente',
-          message: 'Você precisa de R$ 350 para consertar a mobília danificada.',
+          message: 'Você precisa de R$ 150 para consertar a mobília danificada.',
           type: 'danger',
         })
       );
