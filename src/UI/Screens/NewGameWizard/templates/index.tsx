@@ -413,7 +413,7 @@ export const NewGameWizardTemplate: React.FC = () => {
                 <Building size={16} className="text-amber-400" />
                 ESCOLHA SUA SEDE CORPORATIVA:
               </h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {OFFICE_OPTIONS.map((office) => {
                   const isSelected = selectedOffice.id === office.id;
                   return (
@@ -445,11 +445,19 @@ export const NewGameWizardTemplate: React.FC = () => {
                             </span>
                           </div>
                           <div className="flex justify-between">
-                            <span className="text-slate-400">Capacidade Máxima:</span>
+                            <span className="text-slate-400">Capacidade Inicial:</span>
                             <span className="text-sky-300 font-bold">
-                              Até {office.maxDesks} Mesas
+                              {office.baseDesks} Mesas
                             </span>
                           </div>
+                          {office.isExpandable && (
+                            <div className="flex justify-between">
+                              <span className="text-slate-400">Teto c/ Reformas:</span>
+                              <span className="text-emerald-300 font-bold">
+                                Até {office.maxDesks} Mesas
+                              </span>
+                            </div>
+                          )}
                         </div>
 
                         <div className="mt-3 pt-2 border-t border-slate-700/60">
@@ -461,6 +469,18 @@ export const NewGameWizardTemplate: React.FC = () => {
                               <li key={i}>{p}</li>
                             ))}
                           </ul>
+                        </div>
+
+                        <div className="mt-2">
+                          {office.isExpandable ? (
+                            <div className="text-[10px] font-pixel text-emerald-400 bg-emerald-950/60 p-1.5 border border-emerald-800/80">
+                              🚀 EXPANSÍVEL ATÉ {office.maxDesks} MESAS (BASE: {office.baseDesks})
+                            </div>
+                          ) : (
+                            <div className="text-[10px] font-pixel text-rose-400 bg-rose-950/60 p-1.5 border border-rose-800/80">
+                              ❌ NÃO EXPANSÍVEL (CAPACIDADE FIXA: {office.baseDesks} MESAS)
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -611,7 +631,7 @@ export const NewGameWizardTemplate: React.FC = () => {
                     Quantas mesas deseja instalar agora?
                   </h4>
                   <p className="font-screen text-xs text-slate-400">
-                    Capacidade da sede ({selectedOffice.name}): até {selectedOffice.maxDesks} mesas.
+                    Capacidade inaugural ({selectedOffice.name}): até {selectedOffice.baseDesks} mesas {selectedOffice.isExpandable ? `(expansível até ${selectedOffice.maxDesks} via reformas)` : ''}.
                   </p>
                   <p className="font-screen text-xs text-amber-300 mt-1">
                     Custo por Estação Completa (Mesa + Cadeira + PC): R$ 800,00
@@ -630,8 +650,8 @@ export const NewGameWizardTemplate: React.FC = () => {
                     {desksToBuy}
                   </span>
                   <button
-                    onClick={() => setDesksToBuy(Math.min(selectedOffice.maxDesks, desksToBuy + 1))}
-                    disabled={desksToBuy >= selectedOffice.maxDesks}
+                    onClick={() => setDesksToBuy(Math.min(selectedOffice.baseDesks, desksToBuy + 1))}
+                    disabled={desksToBuy >= selectedOffice.baseDesks}
                     className="w-10 h-10 bg-slate-800 text-white font-pixel text-lg hover:bg-slate-700 disabled:opacity-30 cursor-pointer"
                   >
                     +

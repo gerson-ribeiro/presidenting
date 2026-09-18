@@ -28,12 +28,15 @@ import {
   Layers,
 } from 'lucide-react';
 
+import { COMFORT_UPGRADES } from '@/Shared/Constants/officeCatalog';
+
 export interface OfficeSimulationViewProps {
   company: CompanyState;
   employees: Employee[];
   onSelectEmployee: (employee: Employee) => void;
   onBuyWorkstation?: () => void;
   onRepairWorkstation?: (workstationId: string) => void;
+  onOpenRenovations?: () => void;
 }
 
 export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
@@ -42,11 +45,13 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
   onSelectEmployee,
   onBuyWorkstation,
   onRepairWorkstation,
+  onOpenRenovations,
 }) => {
   const building = company.officeBuilding;
-  const maxDesks = building?.maxDesks || 6;
+  const currentMax = company.currentOfficeMaxDesks || building?.baseDesks || 6;
+  const ceilingMax = building?.maxDesks || 6;
   const currentDesksCount = company.workstations.length;
-  const canAddDesk = currentDesksCount < maxDesks;
+  const canAddDesk = currentDesksCount < currentMax;
 
   // Find employees in break areas
   const coffeeEmployees = employees.filter(
@@ -104,12 +109,38 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
               </PixelBadge>
             </div>
             <p className="font-screen text-[10px] text-slate-400 mt-0.5">
-              Capacidade Predial: {currentDesksCount}/{maxDesks} Estações Instaladas
+              Capacidade Predial: {currentDesksCount}/{currentMax} Liberadas (Teto: {ceilingMax} Mesas)
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
+          {company.comfortUpgrades && company.comfortUpgrades.length > 0 && (
+            <div className="hidden sm:flex items-center gap-1">
+              {company.comfortUpgrades.map((uId) => {
+                const u = COMFORT_UPGRADES.find((item) => item.id === uId);
+                return u ? (
+                  <span key={uId} title={u.perkSummary}>
+                    <PixelBadge bg="#065f46">
+                      {u.icon} {u.name}
+                    </PixelBadge>
+                  </span>
+                ) : null;
+              })}
+            </div>
+          )}
+
+          {onOpenRenovations && (
+            <PixelButton
+              variant="gold"
+              size="sm"
+              onClick={onOpenRenovations}
+              title="Obras estruturais, conforto e mudança de sede"
+            >
+              🏗️ Reformas & Sede
+            </PixelButton>
+          )}
+
           {canAddDesk && onBuyWorkstation && (
             <PixelButton
               variant="primary"

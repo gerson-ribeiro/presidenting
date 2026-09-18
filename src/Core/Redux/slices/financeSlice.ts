@@ -169,6 +169,9 @@ export const financeSlice = createSlice({
       state.monthRevenue = 0;
       state.monthExpenses = action.payload.initialDeposit;
     },
+    setMonthlyRent: (state, action: PayloadAction<number>) => {
+      state.monthlyRent = action.payload;
+    },
     resetFinanceState: () => {
       return initialState;
     },
@@ -184,6 +187,7 @@ export const {
   payLoanInstallment,
   payMonthlyRent,
   paySalaries,
+  setMonthlyRent,
   resetDailyCounters,
   resetMonthlyCounters,
   setInitialFinance,

@@ -6,6 +6,7 @@ import type {
   DepartmentDelegation,
   DelegationDirective,
   OfficeBuildingOption,
+  OfficeComfortUpgradeId,
   SalesChannel,
   PresidentCustomization,
 } from '@/Shared/Types';
@@ -18,6 +19,8 @@ export interface CompanyState {
   xpToNextLevel: number;
   reputation: number;
   officeBuilding: OfficeBuildingOption | null;
+  currentOfficeMaxDesks: number;
+  comfortUpgrades: OfficeComfortUpgradeId[];
   salesChannel: SalesChannel;
   workstations: Workstation[];
   products: Product[];
@@ -28,12 +31,20 @@ export interface CompanyState {
 const defaultOffice: OfficeBuildingOption = {
   id: 'office-centro',
   name: 'Sala Comercial no Centro',
-  description: 'Espaço corporativo bem localizado com estrutura para até 6 estações de trabalho.',
+  description: 'Conjunto executivo com portaria, ótima infraestrutura e fácil acesso para transporte público.',
   monthlyRent: 2500,
-  maxDesks: 6,
+  baseDesks: 6,
+  maxDesks: 10,
+  isExpandable: true,
+  expansionPlan: {
+    cost: 5000,
+    addedDesks: 2,
+    rentIncrease: 500,
+    description: 'Integração de sala vizinha conjugada (+R$ 500/mês aluguel)',
+  },
   initialDeposit: 2500,
   prestigeLevel: 2,
-  perks: ['Equilíbrio entre aluguel e visibilidade', 'Fácil acesso para colaboradores'],
+  perks: ['Equilíbrio entre aluguel e visibilidade', 'Fácil acesso para colaboradores', 'Expansível até 10 mesas'],
 };
 
 const initialProducts: Product[] = [
@@ -120,6 +131,8 @@ const initialState: CompanyState = {
   xpToNextLevel: 1000,
   reputation: 50,
   officeBuilding: defaultOffice,
+  currentOfficeMaxDesks: defaultOffice.baseDesks,
+  comfortUpgrades: [],
   salesChannel: 'online',
   workstations: initialWorkstations,
   products: initialProducts,
@@ -155,6 +168,8 @@ export const companySlice = createSlice({
       state.name = action.payload.name;
       state.president = action.payload.president;
       state.officeBuilding = action.payload.officeBuilding;
+      state.currentOfficeMaxDesks = action.payload.officeBuilding.baseDesks;
+      state.comfortUpgrades = [];
       state.salesChannel = action.payload.salesChannel;
       state.workstations = action.payload.workstations;
       state.products = action.payload.products;
@@ -243,6 +258,22 @@ export const companySlice = createSlice({
         state.delegations[department].activeDirectives = directives;
       }
     },
+    expandOfficeCapacity: (state, action: PayloadAction<{ addedDesks: number }>) => {
+      const maxDesks = state.officeBuilding?.maxDesks ?? state.currentOfficeMaxDesks;
+      state.currentOfficeMaxDesks = Math.min(maxDesks, state.currentOfficeMaxDesks + action.payload.addedDesks);
+    },
+    installComfortUpgrade: (state, action: PayloadAction<OfficeComfortUpgradeId>) => {
+      if (!state.comfortUpgrades.includes(action.payload)) {
+        state.comfortUpgrades.push(action.payload);
+        if (action.payload === 'executive_decor') {
+          state.reputation += 10;
+        }
+      }
+    },
+    relocateOffice: (state, action: PayloadAction<OfficeBuildingOption>) => {
+      state.officeBuilding = action.payload;
+      state.currentOfficeMaxDesks = action.payload.baseDesks;
+    },
     resetCompanyState: () => {
       return initialState;
     },
@@ -267,6 +298,9 @@ export const {
   assignDepartmentLeader,
   toggleDelegationDirective,
   setDepartmentDirectives,
+  expandOfficeCapacity,
+  installComfortUpgrade,
+  relocateOffice,
   resetCompanyState,
   loadCompanyState,
 } = companySlice.actions;

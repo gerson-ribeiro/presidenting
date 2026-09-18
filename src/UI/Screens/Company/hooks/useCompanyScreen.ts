@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '@/Core/Hooks/useRedux';
 import {
   setSpeed,
@@ -20,11 +20,15 @@ import {
   produceStock,
   assignDepartmentLeader,
   toggleDelegationDirective,
+  expandOfficeCapacity,
+  installComfortUpgrade,
+  relocateOffice,
 } from '@/Core/Redux/slices/companySlice';
 import {
   addExpense,
   addRevenue,
   payLoanInstallment,
+  setMonthlyRent,
   resetDailyCounters,
 } from '@/Core/Redux/slices/financeSlice';
 import {
@@ -44,7 +48,14 @@ import type {
   DepartmentType,
   DelegationDirective,
   DayRecapData,
+  OfficeBuildingOption,
+  OfficeComfortUpgradeId,
 } from '@/Shared/Types';
+import {
+  COMFORT_UPGRADES,
+  RELOCATION_FREIGHT_COST,
+} from '@/Shared/Constants/officeCatalog';
+import { formatCurrency } from '@/Shared/Utils/formatters';
 import confetti from 'canvas-confetti';
 
 export const useCompanyScreen = () => {
@@ -77,7 +88,31 @@ export const useCompanyScreen = () => {
     );
   }, [dispatch, game.time]);
 
+  const [isRenovationModalOpen, setIsRenovationModalOpen] = useState<boolean>(false);
+
+  const handleOpenRenovations = useCallback(() => {
+    setIsRenovationModalOpen(true);
+  }, []);
+
+  const handleCloseRenovations = useCallback(() => {
+    setIsRenovationModalOpen(false);
+  }, []);
+
   const handleBuyDesk = useCallback(() => {
+    const currentMax = company.currentOfficeMaxDesks || company.officeBuilding?.maxDesks || 6;
+    if (company.workstations.length >= currentMax) {
+      dispatch(
+        addNotification({
+          time: { day: game.time.day, hour: game.time.hour },
+          title: 'Capacidade Predial Atingida',
+          message: `Seu escritório atual suporta no máximo ${currentMax} mesas. Faça uma reforma predial ou mude de sede corporativa para instalar mais estações.`,
+          type: 'warning',
+        })
+      );
+      setIsRenovationModalOpen(true);
+      return;
+    }
+
     const cost = 800;
     if (finance.cash < cost) {
       dispatch(
@@ -109,7 +144,7 @@ export const useCompanyScreen = () => {
         type: 'success',
       })
     );
-  }, [dispatch, finance.cash, game.time]);
+  }, [dispatch, finance.cash, game.time, company.workstations.length, company.currentOfficeMaxDesks, company.officeBuilding]);
 
   const handleRepairDesk = useCallback((deskId: string) => {
     const cost = 150;
@@ -529,11 +564,170 @@ export const useCompanyScreen = () => {
     dispatch(setScreenMode('main_menu'));
   }, [dispatch]);
 
+  const handlePerformRenovation = useCallback(() => {
+    const building = company.officeBuilding;
+    if (!building || !building.expansionPlan) return;
+
+    const currentMax = company.currentOfficeMaxDesks || building.baseDesks;
+    if (currentMax >= building.maxDesks) return;
+
+    const plan = building.expansionPlan;
+    if (finance.cash < plan.cost) {
+      dispatch(
+        addNotification({
+          time: { day: game.time.day, hour: game.time.hour },
+          title: 'Saldo Insuficiente para Obras',
+          message: `Você precisa de ${formatCurrency(plan.cost)} para contratar a empreiteira.`,
+          type: 'danger',
+        })
+      );
+      return;
+    }
+
+    dispatch(
+      addExpense({
+        amount: plan.cost,
+        category: 'equipamentos',
+        description: `Reforma predial: ${plan.description}`,
+        day: game.time.day,
+        month: game.time.month,
+      })
+    );
+
+    dispatch(expandOfficeCapacity({ addedDesks: plan.addedDesks }));
+
+    if (plan.rentIncrease && plan.rentIncrease > 0) {
+      dispatch(setMonthlyRent(finance.monthlyRent + plan.rentIncrease));
+    }
+
+    try {
+      confetti({ particleCount: 35, spread: 50, origin: { y: 0.5 } });
+    } catch {}
+
+    dispatch(
+      addNotification({
+        time: { day: game.time.day, hour: game.time.hour },
+        title: 'Obras Concluídas com Sucesso!',
+        message: `A sede foi reformada: +${plan.addedDesks} estações de trabalho liberadas!`,
+        type: 'success',
+      })
+    );
+  }, [company.officeBuilding, company.currentOfficeMaxDesks, finance.cash, finance.monthlyRent, game.time, dispatch]);
+
+  const handleBuyComfortUpgrade = useCallback((upgradeId: OfficeComfortUpgradeId) => {
+    const upgrade = COMFORT_UPGRADES.find((u) => u.id === upgradeId);
+    if (!upgrade) return;
+
+    if (finance.cash < upgrade.cost) {
+      dispatch(
+        addNotification({
+          time: { day: game.time.day, hour: game.time.hour },
+          title: 'Saldo Insuficiente',
+          message: `Você precisa de ${formatCurrency(upgrade.cost)} para instalar esta benfeitoria.`,
+          type: 'danger',
+        })
+      );
+      return;
+    }
+
+    dispatch(
+      addExpense({
+        amount: upgrade.cost,
+        category: 'equipamentos',
+        description: `Instalação de benfeitoria predial: ${upgrade.name}`,
+        day: game.time.day,
+        month: game.time.month,
+      })
+    );
+
+    dispatch(installComfortUpgrade(upgradeId));
+
+    dispatch(
+      addNotification({
+        time: { day: game.time.day, hour: game.time.hour },
+        title: 'Benfeitoria Instalada!',
+        message: `${upgrade.name} foi instalado na sede corporativa.`,
+        type: 'success',
+      })
+    );
+  }, [finance.cash, game.time, dispatch]);
+
+  const handleRelocateOffice = useCallback((newOffice: OfficeBuildingOption) => {
+    if (company.workstations.length > newOffice.baseDesks) {
+      dispatch(
+        addNotification({
+          time: { day: game.time.day, hour: game.time.hour },
+          title: 'Mudança Impossível',
+          message: `Você possui ${company.workstations.length} mesas instaladas, mas o novo imóvel suporta apenas ${newOffice.baseDesks} mesas inicialmente.`,
+          type: 'danger',
+        })
+      );
+      return;
+    }
+
+    const totalCost = newOffice.initialDeposit + RELOCATION_FREIGHT_COST;
+    if (finance.cash < totalCost) {
+      dispatch(
+        addNotification({
+          time: { day: game.time.day, hour: game.time.hour },
+          title: 'Saldo Insuficiente para Mudança',
+          message: `Você precisa de ${formatCurrency(totalCost)} (caução + frete de carreto).`,
+          type: 'danger',
+        })
+      );
+      return;
+    }
+
+    dispatch(
+      addExpense({
+        amount: newOffice.initialDeposit,
+        category: 'aluguel',
+        description: `Depósito caução da nova sede corporativa: ${newOffice.name}`,
+        day: game.time.day,
+        month: game.time.month,
+      })
+    );
+
+    dispatch(
+      addExpense({
+        amount: RELOCATION_FREIGHT_COST,
+        category: 'outros',
+        description: `Logística e transporte de mudança corporativa para ${newOffice.name}`,
+        day: game.time.day,
+        month: game.time.month,
+      })
+    );
+
+    dispatch(relocateOffice(newOffice));
+    dispatch(setMonthlyRent(newOffice.monthlyRent));
+
+    try {
+      confetti({ particleCount: 60, spread: 80, origin: { y: 0.5 } });
+    } catch {}
+
+    dispatch(
+      addNotification({
+        time: { day: game.time.day, hour: game.time.hour },
+        title: 'Mudança de Sede Concluída!',
+        message: `A sede da ${company.name} agora opera em: ${newOffice.name}!`,
+        type: 'success',
+      })
+    );
+
+    setIsRenovationModalOpen(false);
+  }, [company.workstations.length, company.name, finance.cash, game.time, dispatch]);
+
   return {
     game,
     company,
     finance,
     employee,
+    isRenovationModalOpen,
+    handleOpenRenovations,
+    handleCloseRenovations,
+    handlePerformRenovation,
+    handleBuyComfortUpgrade,
+    handleRelocateOffice,
     handleSetSpeed,
     handleSelectTab,
     handleUpdateWorkshift,

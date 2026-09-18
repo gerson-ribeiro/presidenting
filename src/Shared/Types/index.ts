@@ -18,15 +18,36 @@ export interface PresidentCustomization {
   mood?: 'normal' | 'happy' | 'stressed' | 'tired';
 }
 
+export interface OfficeExpansionPlan {
+  cost: number;
+  addedDesks: number;
+  rentIncrease?: number;
+  description: string;
+}
+
 export interface OfficeBuildingOption {
   id: string;
   name: string;
   description: string;
   monthlyRent: number;
-  maxDesks: number;
+  baseDesks: number;       // Capacidade física inicial
+  maxDesks: number;        // Teto máximo com reformas
+  isExpandable: boolean;
+  expansionPlan?: OfficeExpansionPlan;
   initialDeposit: number;
   prestigeLevel: number;
   perks: string[];
+}
+
+export type OfficeComfortUpgradeId = 'ac_central' | 'gourmet_coffee' | 'soundproof' | 'executive_decor';
+
+export interface OfficeComfortUpgrade {
+  id: OfficeComfortUpgradeId;
+  name: string;
+  cost: number;
+  description: string;
+  perkSummary: string;
+  icon: string;
 }
 
 export interface DayRecapData {

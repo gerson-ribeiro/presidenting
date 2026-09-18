@@ -15,11 +15,15 @@ const mockCompany: CompanyState = {
     name: 'Sala Comercial no Centro',
     description: 'Sede central',
     monthlyRent: 2500,
+    baseDesks: 6,
     maxDesks: 6,
+    isExpandable: true,
     initialDeposit: 2500,
     prestigeLevel: 2,
     perks: [],
   },
+  currentOfficeMaxDesks: 6,
+  comfortUpgrades: [],
   salesChannel: 'online',
   workstations: [
     {

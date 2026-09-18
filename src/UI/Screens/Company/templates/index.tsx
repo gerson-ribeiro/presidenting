@@ -17,6 +17,7 @@ import { WorkshiftConfig } from '@/UI/Components/molecules/WorkshiftConfig';
 import { UrgentAlertModal } from '@/UI/Components/organisms/UrgentAlertModal';
 import { DialogueModal } from '@/UI/Components/organisms/DialogueModal';
 import { DayRecapModal } from '@/UI/Components/organisms/DayRecapModal';
+import { OfficeRenovationModal } from '@/UI/Components/organisms/OfficeRenovationModal';
 import { PixelButton } from '@/UI/Components/atom/PixelButton';
 import { PixelBadge } from '@/UI/Components/atom/PixelBadge';
 import {
@@ -37,6 +38,12 @@ export const CompanyScreenTemplate: React.FC = () => {
     company,
     finance,
     employee,
+    isRenovationModalOpen,
+    handleOpenRenovations,
+    handleCloseRenovations,
+    handlePerformRenovation,
+    handleBuyComfortUpgrade,
+    handleRelocateOffice,
     handleSetSpeed,
     handleSelectTab,
     handleUpdateWorkshift,
@@ -172,6 +179,7 @@ export const CompanyScreenTemplate: React.FC = () => {
             }}
             onBuyWorkstation={handleBuyDesk}
             onRepairWorkstation={handleRepairDesk}
+            onOpenRenovations={handleOpenRenovations}
           />
         )}
 
@@ -222,7 +230,7 @@ export const CompanyScreenTemplate: React.FC = () => {
         )}
       </MainContent>
 
-      {/* Modais Globais de Emergência, Diálogo e Fechamento Diário */}
+      {/* Modais Globais de Emergência, Diálogo, Fechamento Diário e Reformas Prediais */}
       <UrgentAlertModal
         alert={game.activeUrgentAlert}
         onResolveAlert={handleResolveUrgentAlert}
@@ -237,6 +245,16 @@ export const CompanyScreenTemplate: React.FC = () => {
         isOpen={game.dayPhase === 'recap'}
         recapData={game.recapData}
         onAdvanceDay={handleAdvanceToNextDay}
+      />
+
+      <OfficeRenovationModal
+        isOpen={isRenovationModalOpen}
+        onClose={handleCloseRenovations}
+        company={company}
+        finance={finance}
+        onPerformRenovation={handlePerformRenovation}
+        onBuyComfortUpgrade={handleBuyComfortUpgrade}
+        onRelocateOffice={handleRelocateOffice}
       />
     </ScreenContainer>
   );

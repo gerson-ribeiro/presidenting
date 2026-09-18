@@ -13,38 +13,9 @@ import type {
   PresidentCustomization,
 } from '@/Shared/Types';
 
-export const OFFICE_OPTIONS: OfficeBuildingOption[] = [
-  {
-    id: 'office-garagem',
-    name: 'Garagem Suburbana',
-    description: 'Espaço improvisado de baixo custo. Ideal para economizar cada centavo no início.',
-    monthlyRent: 900,
-    maxDesks: 3,
-    initialDeposit: 900,
-    prestigeLevel: 1,
-    perks: ['Aluguel mais barato do mercado', 'Sem condomínio comercial', 'Capacidade modesta (3 mesas)'],
-  },
-  {
-    id: 'office-centro',
-    name: 'Sala Comercial no Centro',
-    description: 'Conjunto executivo com portaria, ótima infraestrutura e fácil acesso para transporte público.',
-    monthlyRent: 2500,
-    maxDesks: 6,
-    initialDeposit: 2500,
-    prestigeLevel: 2,
-    perks: ['Equilíbrio entre custo e visibilidade', 'Excelente para atrair candidatos', 'Suporta até 6 mesas'],
-  },
-  {
-    id: 'office-paulista',
-    name: 'Andar Corporativo na Av. Paulista',
-    description: 'Endereço prestigiado com vista panorâmica, ar condicionado central e recepção bilíngue.',
-    monthlyRent: 6000,
-    maxDesks: 12,
-    initialDeposit: 6000,
-    prestigeLevel: 3,
-    perks: ['+10 de moral contínua para a equipe', 'Máxima atração de clientes executivos', 'Suporta até 12 mesas'],
-  },
-];
+import { OFFICE_CATALOG } from '@/Shared/Constants/officeCatalog';
+
+export const OFFICE_OPTIONS: OfficeBuildingOption[] = OFFICE_CATALOG;
 
 export const AVAILABLE_PRODUCTS: Product[] = [
   {
@@ -182,7 +153,9 @@ export const useNewGameWizard = () => {
 
   // Step 2: Company Name & Office
   const [companyName, setCompanyName] = useState<string>('Minha Empresa S/A');
-  const [selectedOffice, setSelectedOffice] = useState<OfficeBuildingOption>(OFFICE_OPTIONS[1]);
+  const [selectedOffice, setSelectedOffice] = useState<OfficeBuildingOption>(
+    OFFICE_CATALOG.find((o) => o.id === 'office-centro') || OFFICE_CATALOG[0]
+  );
 
   // Step 3: Products & Sales Channel
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>(['prod-1', 'prod-2']);
@@ -286,8 +259,8 @@ export const useNewGameWizard = () => {
         alert('Por favor, informe a Razão Social da empresa.');
         return;
       }
-      if (desksToBuy > selectedOffice.maxDesks) {
-        setDesksToBuy(selectedOffice.maxDesks);
+      if (desksToBuy > selectedOffice.baseDesks) {
+        setDesksToBuy(selectedOffice.baseDesks);
       }
     }
     if (currentStep === 4) {
