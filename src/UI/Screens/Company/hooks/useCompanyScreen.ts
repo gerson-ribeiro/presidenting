@@ -42,6 +42,9 @@ import {
   updateEmployeeStatus,
   triggerEmployeeArrivals,
   resetEmployeesForPlanningPhase,
+  setEmployeeDailyTask,
+  transferEmployeeDepartment,
+  giveEmployeeFeedback,
 } from '@/Core/Redux/slices/employeeSlice';
 import { useGameLoop } from '@/GameEngine/Loop/gameLoop';
 import type {
@@ -53,6 +56,8 @@ import type {
   DayRecapData,
   OfficeBuildingOption,
   OfficeComfortUpgradeId,
+  Employee,
+  EmployeeDailyTask,
 } from '@/Shared/Types';
 import {
   COMFORT_UPGRADES,
@@ -100,6 +105,82 @@ export const useCompanyScreen = () => {
   const handleCloseRenovations = useCallback(() => {
     setIsRenovationModalOpen(false);
   }, []);
+
+  // Modal de Interação com Colaborador
+  const [isEmployeeModalOpen, setIsEmployeeModalOpen] = useState<boolean>(false);
+  const [selectedEmployeeForModalId, setSelectedEmployeeForModalId] = useState<string | null>(null);
+
+  const selectedEmployeeForModal = selectedEmployeeForModalId
+    ? employee.employees.find((e) => e.id === selectedEmployeeForModalId) || null
+    : null;
+
+  const handleOpenEmployeeModal = useCallback((emp: Employee) => {
+    setSelectedEmployeeForModalId(emp.id);
+    setIsEmployeeModalOpen(true);
+  }, []);
+
+  const handleCloseEmployeeModal = useCallback(() => {
+    setIsEmployeeModalOpen(false);
+    setSelectedEmployeeForModalId(null);
+  }, []);
+
+  const handleSetEmployeeDailyTask = useCallback(
+    (employeeId: string, task: EmployeeDailyTask) => {
+      dispatch(setEmployeeDailyTask({ employeeId, task }));
+      const taskLabels: Record<EmployeeDailyTask, string> = {
+        normal: 'Atividades Padrão',
+        focus_productivity: 'Foco em Produção',
+        focus_sales: 'Foco em Vendas',
+        wellness_rest: 'Descompressão na Copa',
+        training: 'Capacitação & Treinamento',
+        cleaning: 'Auxílio na Limpeza',
+      };
+      dispatch(
+        addNotification({
+          time: { day: game.time.day, hour: game.time.hour },
+          title: 'Diretriz Diária Atualizada',
+          message: `Colaborador orientado para: ${taskLabels[task]}.`,
+          type: 'info',
+        })
+      );
+    },
+    [dispatch, game.time]
+  );
+
+  const handleTransferDepartment = useCallback(
+    (employeeId: string, department: DepartmentType) => {
+      dispatch(transferEmployeeDepartment({ employeeId, department }));
+      dispatch(
+        addNotification({
+          time: { day: game.time.day, hour: game.time.hour },
+          title: 'Lotação Alterada',
+          message: `Colaborador transferido para o setor de ${department}.`,
+          type: 'info',
+        })
+      );
+    },
+    [dispatch, game.time]
+  );
+
+  const handleGiveFeedback = useCallback(
+    (employeeId: string, type: 'praise' | 'reprimand' | 'coffee') => {
+      dispatch(giveEmployeeFeedback({ employeeId, type }));
+      const feedbackDetails = {
+        praise: { title: 'Elogio Presidencial', msg: 'Colaborador elogiado! Moral e lealdade aumentaram.' },
+        reprimand: { title: 'Puxão de Orelha', msg: 'Advertência aplicada! Colaborador interrompeu distrações e voltou ao trabalho.' },
+        coffee: { title: 'Café Oferecido', msg: 'Café expresso oferecido pelo Presidente. Energia e moral revigorados!' },
+      };
+      dispatch(
+        addNotification({
+          time: { day: game.time.day, hour: game.time.hour },
+          title: feedbackDetails[type].title,
+          message: feedbackDetails[type].msg,
+          type: type === 'reprimand' ? 'warning' : 'success',
+        })
+      );
+    },
+    [dispatch, game.time]
+  );
 
   const handleBuyDesk = useCallback(() => {
     const currentMax = company.currentOfficeMaxDesks || company.officeBuilding?.maxDesks || 6;
@@ -232,6 +313,9 @@ export const useCompanyScreen = () => {
     }
 
     dispatch(fireEmployee({ employeeId, dismissalType: type, reason }));
+    if (selectedEmployeeForModalId === employeeId) {
+      handleCloseEmployeeModal();
+    }
     dispatch(
       addNotification({
         time: { day: game.time.day, hour: game.time.hour },
@@ -240,7 +324,7 @@ export const useCompanyScreen = () => {
         type: 'warning',
       })
     );
-  }, [dispatch, employee.employees, game.time]);
+  }, [dispatch, employee.employees, game.time, selectedEmployeeForModalId, handleCloseEmployeeModal]);
 
   const handlePromote = useCallback((employeeId: string) => {
     const emp = employee.employees.find((e) => e.id === employeeId);
@@ -769,6 +853,13 @@ export const useCompanyScreen = () => {
     handlePerformRenovation,
     handleBuyComfortUpgrade,
     handleRelocateOffice,
+    isEmployeeModalOpen,
+    selectedEmployeeForModal,
+    handleOpenEmployeeModal,
+    handleCloseEmployeeModal,
+    handleSetEmployeeDailyTask,
+    handleTransferDepartment,
+    handleGiveFeedback,
     handleSetSpeed,
     handleSelectTab,
     handleUpdateWorkshift,

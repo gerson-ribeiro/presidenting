@@ -18,6 +18,7 @@ import { UrgentAlertModal } from '@/UI/Components/organisms/UrgentAlertModal';
 import { DialogueModal } from '@/UI/Components/organisms/DialogueModal';
 import { DayRecapModal } from '@/UI/Components/organisms/DayRecapModal';
 import { OfficeRenovationModal } from '@/UI/Components/organisms/OfficeRenovationModal';
+import { EmployeeInteractionModal } from '@/UI/Components/organisms/EmployeeInteractionModal';
 import { PixelButton } from '@/UI/Components/atom/PixelButton';
 import { PixelBadge } from '@/UI/Components/atom/PixelBadge';
 import {
@@ -44,6 +45,13 @@ export const CompanyScreenTemplate: React.FC = () => {
     handlePerformRenovation,
     handleBuyComfortUpgrade,
     handleRelocateOffice,
+    isEmployeeModalOpen,
+    selectedEmployeeForModal,
+    handleOpenEmployeeModal,
+    handleCloseEmployeeModal,
+    handleSetEmployeeDailyTask,
+    handleTransferDepartment,
+    handleGiveFeedback,
     handleSetSpeed,
     handleSelectTab,
     handleUpdateWorkshift,
@@ -66,7 +74,6 @@ export const CompanyScreenTemplate: React.FC = () => {
     handleReturnToMenu,
     hasCltCleaner,
     handleSetCleaningService,
-    setSelectedEmployeeId,
   } = useCompanyScreen();
 
   const isWorking = game.dayPhase === 'working';
@@ -175,10 +182,7 @@ export const CompanyScreenTemplate: React.FC = () => {
           <OfficeSimulationView
             company={company}
             employees={employee.employees}
-            onSelectEmployee={(emp) => {
-              setSelectedEmployeeId(emp.id);
-              handleSelectTab('employees');
-            }}
+            onSelectEmployee={handleOpenEmployeeModal}
             onBuyWorkstation={handleBuyDesk}
             onRepairWorkstation={handleRepairDesk}
             onOpenRenovations={handleOpenRenovations}
@@ -210,6 +214,7 @@ export const CompanyScreenTemplate: React.FC = () => {
             onPromote={handlePromote}
             onAssignLeader={handleAssignLeader}
             onToggleDirective={handleToggleDirective}
+            onInteract={handleOpenEmployeeModal}
           />
         )}
 
@@ -259,6 +264,17 @@ export const CompanyScreenTemplate: React.FC = () => {
         onSetCleaningService={handleSetCleaningService}
         onBuyComfortUpgrade={handleBuyComfortUpgrade}
         onRelocateOffice={handleRelocateOffice}
+      />
+
+      <EmployeeInteractionModal
+        isOpen={isEmployeeModalOpen}
+        onClose={handleCloseEmployeeModal}
+        employee={selectedEmployeeForModal}
+        onSetDailyTask={handleSetEmployeeDailyTask}
+        onTransferDepartment={handleTransferDepartment}
+        onGiveFeedback={handleGiveFeedback}
+        onPromote={handlePromote}
+        onFire={handleFire}
       />
     </ScreenContainer>
   );

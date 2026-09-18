@@ -139,6 +139,14 @@ export interface EmployeeSkills {
   initiative: number; // 1 - 100 (chance de agir fora do escopo)
 }
 
+export type EmployeeDailyTask =
+  | 'normal'
+  | 'focus_productivity'
+  | 'focus_sales'
+  | 'wellness_rest'
+  | 'training'
+  | 'cleaning';
+
 export interface Employee {
   id: string;
   name: string;
@@ -154,6 +162,7 @@ export interface Employee {
   productivity: number;  // 0 - 100
   skills: EmployeeSkills;
   status: EmployeeStatus;
+  dailyTask?: EmployeeDailyTask;
   currentThought: string;
   hiredAtDay: number;
   relationshipIds: Record<string, 'amigo' | 'rival' | 'romance' | 'neutro'>;

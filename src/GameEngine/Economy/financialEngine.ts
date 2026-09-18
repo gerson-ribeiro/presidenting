@@ -16,9 +16,12 @@ export const processHourlyEconomy = (dispatch: AppDispatch, state: RootState) =>
 
   if (productionWorkers.length > 0) {
     company.products.forEach((product) => {
-      // Produz proporcionalmente à produtividade da equipe
+      // Produz proporcionalmente à produtividade da equipe e diretriz diária
       const productionUnits = Math.round(
-        productionWorkers.reduce((acc, w) => acc + (w.productivity / 100), 0) * (product.difficulty === 'facil' ? 4 : product.difficulty === 'medio' ? 2 : 0.5)
+        productionWorkers.reduce((acc, w) => {
+          const taskBoost = w.dailyTask === 'focus_productivity' ? 1.35 : 1.0;
+          return acc + ((w.productivity * taskBoost) / 100);
+        }, 0) * (product.difficulty === 'facil' ? 4 : product.difficulty === 'medio' ? 2 : 0.5)
       );
 
       if (productionUnits > 0) {
@@ -41,11 +44,14 @@ export const processHourlyEconomy = (dispatch: AppDispatch, state: RootState) =>
   }
 
   // 2. Simulação de Vendas no Mercado (Horário Comercial)
-  if (hour >= 9 && hour <= 18) {
+  if (hour >= 9 && hour <= game.workshift.endHour) {
     const salesWorkers = employee.employees.filter(
       (e) => e.department === 'Vendas' && e.status === 'working'
     );
-    const salesMultiplier = 1 + (salesWorkers.reduce((acc, w) => acc + (w.productivity / 100), 0) * 0.5);
+    const salesMultiplier = 1 + (salesWorkers.reduce((acc, w) => {
+      const taskBoost = w.dailyTask === 'focus_sales' ? 1.4 : 1.0;
+      return acc + ((w.productivity * taskBoost) / 100);
+    }, 0) * 0.5);
 
     company.products.forEach((product) => {
       if (product.stock > 0) {
@@ -70,9 +76,36 @@ export const processHourlyEconomy = (dispatch: AppDispatch, state: RootState) =>
     });
   }
 
-  // 3. Fim do expediente (18:00): Fechamento do dia e encargos mensais
-  if (hour === 18) {
+  // 3. Fim do expediente: Fechamento do dia, encargos e salários diários
+  if (hour === game.workshift.endHour) {
     dispatch(resetDailyCounters());
+
+    // Pagamento Diário de Salários CLT (salário mensal / 22 dias úteis)
+    if (employee.employees.length > 0) {
+      const dailySalaries = employee.employees.reduce(
+        (acc, e) => acc + Math.round(e.salary / 22),
+        0
+      );
+      if (dailySalaries > 0) {
+        dispatch(
+          addExpense({
+            amount: dailySalaries,
+            category: 'salarios',
+            description: `Diária Salarial CLT (${employee.employees.length} colaboradores)`,
+            day,
+            month,
+          })
+        );
+        dispatch(
+          addNotification({
+            time: { day, hour },
+            title: 'Diária Salarial Paga',
+            message: `Total de ${formatCurrency(dailySalaries)} pago aos colaboradores pelas atividades de hoje.`,
+            type: 'info',
+          })
+        );
+      }
+    }
 
     // Primeiro dia do mês: Cobrança de Aluguel, Condomínio e Parcela do Empréstimo
     if (day === 1) {
@@ -109,28 +142,6 @@ export const processHourlyEconomy = (dispatch: AppDispatch, state: RootState) =>
           title: 'Vencimentos Mensais Debitados',
           message: `Aluguel (${formatCurrency(state.finance.monthlyRent)}), condomínio (${formatCurrency(company.condoFee || 0)}) e empréstimo (${formatCurrency(state.finance.bankLoan.monthlyInstallment)}) foram debitados.`,
           type: 'warning',
-        })
-      );
-    }
-
-    // Dia 5 do mês: Pagamento de Salários (CLT)
-    if (day === 5 && employee.employees.length > 0) {
-      const totalSalaries = employee.employees.reduce((acc, e) => acc + e.salary, 0);
-      dispatch(
-        addExpense({
-          amount: totalSalaries,
-          category: 'salarios',
-          description: `Pagamento de Salários CLT (${employee.employees.length} funcionários)`,
-          day,
-          month,
-        })
-      );
-      dispatch(
-        addNotification({
-          time: { day, hour },
-          title: 'Folha de Pagamento Paga',
-          message: `Total de ${formatCurrency(totalSalaries)} pago aos colaboradores no 5º dia útil.`,
-          type: 'info',
         })
       );
     }

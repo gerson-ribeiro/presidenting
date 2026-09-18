@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { Employee, Lawsuit } from '@/Shared/Types';
+import type { Employee, Lawsuit, EmployeeDailyTask, DepartmentType } from '@/Shared/Types';
 
 export interface EmployeeState {
   employees: Employee[];
@@ -257,6 +257,74 @@ export const employeeSlice = createSlice({
         }
       });
     },
+    setEmployeeDailyTask: (
+      state,
+      action: PayloadAction<{ employeeId: string; task: EmployeeDailyTask }>
+    ) => {
+      const emp = state.employees.find((e) => e.id === action.payload.employeeId);
+      if (emp) {
+        emp.dailyTask = action.payload.task;
+        switch (action.payload.task) {
+          case 'focus_productivity':
+            emp.currentThought = 'Orientado a focar 100% na produção hoje!';
+            emp.productivity = Math.min(100, emp.productivity + 15);
+            break;
+          case 'focus_sales':
+            emp.currentThought = 'Diretriz do dia: prospectar e fechar vendas agressivamente!';
+            break;
+          case 'wellness_rest':
+            emp.currentThought = 'O Presidente autorizou um período de descompressão na copa.';
+            emp.status = 'coffee';
+            emp.morale = Math.min(100, emp.morale + 15);
+            emp.energy = Math.min(100, emp.energy + 20);
+            break;
+          case 'training':
+            emp.currentThought = 'Estudando manuais operacionais e aperfeiçoando habilidades.';
+            emp.skills.competence = Math.min(100, emp.skills.competence + 5);
+            break;
+          case 'cleaning':
+            emp.currentThought = 'Ajudando na higienização e organização do escritório.';
+            break;
+          default:
+            emp.currentThought = 'Executando as atividades normais de rotina.';
+        }
+      }
+    },
+    transferEmployeeDepartment: (
+      state,
+      action: PayloadAction<{ employeeId: string; department: DepartmentType }>
+    ) => {
+      const emp = state.employees.find((e) => e.id === action.payload.employeeId);
+      if (emp) {
+        emp.department = action.payload.department;
+        emp.currentThought = `Transferido para o departamento de ${action.payload.department}. Me adaptando ao novo time.`;
+      }
+    },
+    giveEmployeeFeedback: (
+      state,
+      action: PayloadAction<{ employeeId: string; type: 'praise' | 'reprimand' | 'coffee' }>
+    ) => {
+      const emp = state.employees.find((e) => e.id === action.payload.employeeId);
+      if (emp) {
+        if (action.payload.type === 'praise') {
+          emp.morale = Math.min(100, emp.morale + 15);
+          emp.skills.loyalty = Math.min(100, emp.skills.loyalty + 5);
+          emp.currentThought = 'Muito feliz com o elogio do Presidente sobre o meu trabalho!';
+        } else if (action.payload.type === 'reprimand') {
+          emp.morale = Math.max(0, emp.morale - 10);
+          emp.skills.drama = Math.max(0, emp.skills.drama - 15);
+          if (emp.status === 'slacking' || emp.status === 'gossiping') {
+            emp.status = 'working';
+          }
+          emp.currentThought = 'O Presidente me chamou a atenção. Preciso focar e evitar distrações.';
+        } else if (action.payload.type === 'coffee') {
+          emp.morale = Math.min(100, emp.morale + 10);
+          emp.energy = Math.min(100, emp.energy + 15);
+          emp.status = 'coffee';
+          emp.currentThought = 'Tomando um bom café pago pelo Presidente para recarregar!';
+        }
+      }
+    },
     resetEmployeeState: () => {
       return initialState;
     },
@@ -278,6 +346,9 @@ export const {
   setInitialEmployees,
   resetEmployeesForPlanningPhase,
   triggerEmployeeArrivals,
+  setEmployeeDailyTask,
+  transferEmployeeDepartment,
+  giveEmployeeFeedback,
   resetEmployeeState,
   loadEmployeeState,
 } = employeeSlice.actions;

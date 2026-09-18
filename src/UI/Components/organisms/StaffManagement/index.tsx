@@ -17,7 +17,7 @@ import { PixelButton } from '@/UI/Components/atom/PixelButton';
 import { PixelCard } from '@/UI/Components/atom/PixelCard';
 import { PixelBadge } from '@/UI/Components/atom/PixelBadge';
 import { formatCurrency, getRoleTitle } from '@/Shared/Utils/formatters';
-import { UserCheck, UserX, Award, AlertTriangle, ShieldAlert, CheckSquare, Square } from 'lucide-react';
+import { UserCheck, UserX, Award, AlertTriangle, ShieldAlert, CheckSquare, Square, MessageSquare } from 'lucide-react';
 
 const LEADER_ROLES = ['coordenador', 'supervisor', 'gerente', 'diretor', 'vice_presidente'];
 
@@ -33,6 +33,7 @@ export interface StaffManagementProps {
   onPromote: (employeeId: string) => void;
   onAssignLeader: (department: DepartmentType, leaderId: string | null) => void;
   onToggleDirective: (department: DepartmentType, directive: DelegationDirective) => void;
+  onInteract?: (employee: Employee) => void;
 }
 
 export const StaffManagement: React.FC<StaffManagementProps> = ({
@@ -47,6 +48,7 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
   onPromote,
   onAssignLeader,
   onToggleDirective,
+  onInteract,
 }) => {
   const [selectedEmpId, setSelectedEmpId] = useState<string | null>(null);
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
@@ -231,6 +233,16 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
             </div>
 
             <div className="flex flex-wrap gap-2 pt-2">
+              {onInteract && (
+                <PixelButton
+                  variant="secondary"
+                  onClick={() => onInteract(selectedEmployee)}
+                >
+                  <MessageSquare size={12} />
+                  Interagir / Diretrizes
+                </PixelButton>
+              )}
+
               <PixelButton
                 variant="primary"
                 onClick={() => onPromote(selectedEmployee.id)}
