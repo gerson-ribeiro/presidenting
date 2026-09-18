@@ -9,6 +9,8 @@ import type {
   OfficeComfortUpgradeId,
   SalesChannel,
   PresidentCustomization,
+  OfficePhysicalUnit,
+  CleaningServiceType,
 } from '@/Shared/Types';
 
 export interface CompanyState {
@@ -26,6 +28,11 @@ export interface CompanyState {
   products: Product[];
   departments: Record<DepartmentType, boolean>;
   delegations: Record<DepartmentType, DepartmentDelegation>;
+  condoFee: number;
+  cleanlinessLevel: number;
+  cleaningServiceType: CleaningServiceType;
+  condoViolationsCount: number;
+  physicalUnits: OfficePhysicalUnit[];
 }
 
 const defaultOffice: OfficeBuildingOption = {
@@ -33,6 +40,7 @@ const defaultOffice: OfficeBuildingOption = {
   name: 'Sala Comercial no Centro',
   description: 'Conjunto executivo com portaria, ótima infraestrutura e fácil acesso para transporte público.',
   monthlyRent: 2500,
+  condoFee: 650,
   baseDesks: 6,
   maxDesks: 10,
   isExpandable: true,
@@ -123,6 +131,19 @@ const defaultPresident: PresidentCustomization = {
   mood: 'normal',
 };
 
+const initialPhysicalUnits: OfficePhysicalUnit[] = [
+  {
+    id: 'unit-main',
+    name: 'Conjunto Principal 401',
+    roomName: 'Operações',
+    desksCapacity: defaultOffice.baseDesks,
+    monthlyRent: defaultOffice.monthlyRent,
+    condoFee: defaultOffice.condoFee,
+    initialDeposit: defaultOffice.initialDeposit,
+    isMainUnit: true,
+  },
+];
+
 const initialState: CompanyState = {
   name: 'Presidenting Corp',
   president: defaultPresident,
@@ -145,6 +166,11 @@ const initialState: CompanyState = {
     Juridico: false,
   },
   delegations: initialDelegations,
+  condoFee: defaultOffice.condoFee,
+  cleanlinessLevel: 100,
+  cleaningServiceType: 'none',
+  condoViolationsCount: 0,
+  physicalUnits: initialPhysicalUnits,
 };
 
 export const companySlice = createSlice({
@@ -176,6 +202,22 @@ export const companySlice = createSlice({
       state.level = 1;
       state.xp = 0;
       state.reputation = action.payload.officeBuilding.prestigeLevel * 25;
+      state.condoFee = action.payload.officeBuilding.condoFee ?? 0;
+      state.cleanlinessLevel = 100;
+      state.cleaningServiceType = 'none';
+      state.condoViolationsCount = 0;
+      state.physicalUnits = [
+        {
+          id: 'unit-main',
+          name: `${action.payload.officeBuilding.name} - Conjunto Principal`,
+          roomName: 'Operações',
+          desksCapacity: action.payload.officeBuilding.baseDesks,
+          monthlyRent: action.payload.officeBuilding.monthlyRent,
+          condoFee: action.payload.officeBuilding.condoFee ?? 0,
+          initialDeposit: action.payload.officeBuilding.initialDeposit,
+          isMainUnit: true,
+        },
+      ];
     },
     updatePresidentMood: (state, action: PayloadAction<'normal' | 'happy' | 'stressed' | 'tired'>) => {
       state.president.mood = action.payload;
@@ -262,6 +304,44 @@ export const companySlice = createSlice({
       const maxDesks = state.officeBuilding?.maxDesks ?? state.currentOfficeMaxDesks;
       state.currentOfficeMaxDesks = Math.min(maxDesks, state.currentOfficeMaxDesks + action.payload.addedDesks);
     },
+    rentAdditionalUnit: (
+      state,
+      action: PayloadAction<{
+        unitName: string;
+        roomName: string;
+        addedDesks: number;
+        monthlyRent: number;
+        condoFee: number;
+        initialDeposit: number;
+      }>
+    ) => {
+      state.currentOfficeMaxDesks += action.payload.addedDesks;
+      state.condoFee += action.payload.condoFee;
+      state.physicalUnits.push({
+        id: `unit-${state.physicalUnits.length + 1}`,
+        name: action.payload.unitName,
+        roomName: action.payload.roomName,
+        desksCapacity: action.payload.addedDesks,
+        monthlyRent: action.payload.monthlyRent,
+        condoFee: action.payload.condoFee,
+        initialDeposit: action.payload.initialDeposit,
+        isMainUnit: false,
+      });
+    },
+    setCleaningService: (state, action: PayloadAction<CleaningServiceType>) => {
+      state.cleaningServiceType = action.payload;
+      if (action.payload === 'outsourced' || action.payload === 'clt_cleaner') {
+        state.cleanlinessLevel = 100;
+      }
+    },
+    updateCleanliness: (state, action: PayloadAction<number>) => {
+      state.cleanlinessLevel = Math.max(0, Math.min(100, state.cleanlinessLevel + action.payload));
+    },
+    recordCondoViolation: (state) => {
+      state.condoViolationsCount += 1;
+      state.reputation = Math.max(0, state.reputation - 5);
+      state.cleanlinessLevel = 45;
+    },
     installComfortUpgrade: (state, action: PayloadAction<OfficeComfortUpgradeId>) => {
       if (!state.comfortUpgrades.includes(action.payload)) {
         state.comfortUpgrades.push(action.payload);
@@ -273,6 +353,21 @@ export const companySlice = createSlice({
     relocateOffice: (state, action: PayloadAction<OfficeBuildingOption>) => {
       state.officeBuilding = action.payload;
       state.currentOfficeMaxDesks = action.payload.baseDesks;
+      state.condoFee = action.payload.condoFee ?? 0;
+      state.cleanlinessLevel = 100;
+      state.condoViolationsCount = 0;
+      state.physicalUnits = [
+        {
+          id: 'unit-main',
+          name: `${action.payload.name} - Conjunto Principal`,
+          roomName: 'Operações',
+          desksCapacity: action.payload.baseDesks,
+          monthlyRent: action.payload.monthlyRent,
+          condoFee: action.payload.condoFee ?? 0,
+          initialDeposit: action.payload.initialDeposit,
+          isMainUnit: true,
+        },
+      ];
     },
     resetCompanyState: () => {
       return initialState;
@@ -299,6 +394,10 @@ export const {
   toggleDelegationDirective,
   setDepartmentDirectives,
   expandOfficeCapacity,
+  rentAdditionalUnit,
+  setCleaningService,
+  updateCleanliness,
+  recordCondoViolation,
   installComfortUpgrade,
   relocateOffice,
   resetCompanyState,

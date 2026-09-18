@@ -27,8 +27,8 @@ const initialEmployees: Employee[] = [
       drama: 25,
       initiative: 40,
     },
-    status: 'working',
-    currentThought: 'Focando no primeiro lote de canecas.',
+    status: 'not_arrived',
+    currentThought: 'A caminho da empresa...',
     hiredAtDay: 1,
     relationshipIds: {},
   },
@@ -51,8 +51,8 @@ const initialEmployees: Employee[] = [
       drama: 35,
       initiative: 60,
     },
-    status: 'working',
-    currentThought: 'Prospectando novos clientes pelo telefone.',
+    status: 'not_arrived',
+    currentThought: 'Aguardando o início do expediente corporativo.',
     hiredAtDay: 1,
     relationshipIds: {},
   },
@@ -238,6 +238,25 @@ export const employeeSlice = createSlice({
     setInitialEmployees: (state, action: PayloadAction<Employee[]>) => {
       state.employees = action.payload;
     },
+    resetEmployeesForPlanningPhase: (state) => {
+      state.employees.forEach((emp) => {
+        if ((emp.skills.loyalty > 80 || emp.skills.initiative > 75) && Math.random() < 0.35) {
+          emp.status = 'coffee';
+          emp.currentThought = 'Cheguei mais cedo hoje para tomar um café e adiantar a pauta.';
+        } else {
+          emp.status = 'not_arrived';
+          emp.currentThought = 'A caminho da empresa...';
+        }
+      });
+    },
+    triggerEmployeeArrivals: (state) => {
+      state.employees.forEach((emp) => {
+        if (emp.status === 'not_arrived' || emp.status === 'arriving') {
+          emp.status = 'working';
+          emp.currentThought = 'Bati o ponto, liguei o PC e iniciei as atividades!';
+        }
+      });
+    },
     resetEmployeeState: () => {
       return initialState;
     },
@@ -257,6 +276,8 @@ export const {
   resolveLawsuit,
   refreshCandidates,
   setInitialEmployees,
+  resetEmployeesForPlanningPhase,
+  triggerEmployeeArrivals,
   resetEmployeeState,
   loadEmployeeState,
 } = employeeSlice.actions;

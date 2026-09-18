@@ -35,7 +35,9 @@ export interface OfficeRenovationModalProps {
   onClose: () => void;
   company: CompanyState;
   finance: FinanceState;
+  hasCltCleaner?: boolean;
   onPerformRenovation: () => void;
+  onSetCleaningService?: (service: 'none' | 'clt_cleaner' | 'outsourced') => void;
   onBuyComfortUpgrade: (upgradeId: OfficeComfortUpgradeId) => void;
   onRelocateOffice: (newOffice: OfficeBuildingOption) => void;
 }
@@ -45,11 +47,13 @@ export const OfficeRenovationModal: React.FC<OfficeRenovationModalProps> = ({
   onClose,
   company,
   finance,
+  hasCltCleaner = false,
   onPerformRenovation,
+  onSetCleaningService,
   onBuyComfortUpgrade,
   onRelocateOffice,
 }) => {
-  const [activeTab, setActiveTab] = useState<'obras' | 'conforto' | 'mudanca'>('obras');
+  const [activeTab, setActiveTab] = useState<'obras' | 'limpeza' | 'conforto' | 'mudanca'>('obras');
 
   const building = company.officeBuilding;
   if (!building) return null;
@@ -79,19 +83,25 @@ export const OfficeRenovationModal: React.FC<OfficeRenovationModalProps> = ({
             $isActive={activeTab === 'obras'}
             onClick={() => setActiveTab('obras')}
           >
-            <Hammer size={12} className="inline mr-1" /> 1. Obras Estruturais
+            <Hammer size={12} className="inline mr-1" /> 1. Alugar Salas & Anexos
+          </TabButton>
+          <TabButton
+            $isActive={activeTab === 'limpeza'}
+            onClick={() => setActiveTab('limpeza')}
+          >
+            <Sparkles size={12} className="inline mr-1" /> 2. Limpeza & Condomínio
           </TabButton>
           <TabButton
             $isActive={activeTab === 'conforto'}
             onClick={() => setActiveTab('conforto')}
           >
-            <Sparkles size={12} className="inline mr-1" /> 2. Conforto & Climatização
+            <Sparkles size={12} className="inline mr-1" /> 3. Conforto & Climatização
           </TabButton>
           <TabButton
             $isActive={activeTab === 'mudanca'}
             onClick={() => setActiveTab('mudanca')}
           >
-            <Truck size={12} className="inline mr-1" /> 3. Mudar de Sede
+            <Truck size={12} className="inline mr-1" /> 4. Mudar de Sede
           </TabButton>
         </TabNavigation>
 
@@ -107,7 +117,12 @@ export const OfficeRenovationModal: React.FC<OfficeRenovationModalProps> = ({
                 </PixelBadge>
               </div>
               <p className="font-screen text-xs text-slate-300 mt-1">
-                Aluguel Mensal Atual: <strong className="text-rose-400">{formatCurrency(building.monthlyRent)}/mês</strong>
+                Aluguel Mensal: <strong className="text-rose-400">{formatCurrency(building.monthlyRent)}/mês</strong>
+                {company.condoFee > 0 && (
+                  <span className="ml-2 text-slate-400">
+                    • Condomínio: <strong className="text-amber-400">{formatCurrency(company.condoFee)}/mês</strong>
+                  </span>
+                )}
               </p>
             </div>
 
@@ -142,19 +157,56 @@ export const OfficeRenovationModal: React.FC<OfficeRenovationModalProps> = ({
           </div>
         </CurrentBuildingCard>
 
-        {/* ABA 1: OBRAS ESTRUTURAIS */}
+        {/* ABA 1: ALUGAR SALAS & ANEXOS */}
         {activeTab === 'obras' && (
           <div className="flex flex-col gap-4">
-            <h4 className="font-pixel text-xs text-amber-300 flex items-center gap-2">
-              <Hammer size={14} /> EXPANSÃO DA CAPACIDADE FÍSICA DE MESAS
-            </h4>
+            <div>
+              <h4 className="font-pixel text-xs text-amber-300 flex items-center gap-2">
+                <Hammer size={14} /> EXPANSÃO FÍSICA: ALUGUEL DE SALAS & CONJUNTOS ANEXOS
+              </h4>
+              <p className="font-screen text-xs text-slate-400 mt-1">
+                Em edifícios comerciais, você não faz obras de alvenaria: aluga salas conjugadas e anexos adicionais para acomodar mais mesas.
+              </p>
+            </div>
+
+            {/* Lista de Unidades Físicas Atuais */}
+            {company.physicalUnits && company.physicalUnits.length > 0 && (
+              <div className="space-y-1.5">
+                <span className="font-pixel text-[9px] text-slate-400 block">
+                  CONJUNTOS & SALAS LOCADOS ATUALMENTE:
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {company.physicalUnits.map((unit) => (
+                    <div
+                      key={unit.id}
+                      className="p-2.5 bg-slate-950 border border-slate-800 flex items-center justify-between"
+                    >
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-pixel text-[9px] text-white">{unit.name}</span>
+                          {unit.isMainUnit && <PixelBadge bg="#0284c7">SEDE PRINCIPAL</PixelBadge>}
+                        </div>
+                        <p className="font-screen text-[10px] text-slate-400 mt-0.5">
+                          Capacidade: {unit.desksCapacity} mesas • Aluguel: {formatCurrency(unit.monthlyRent)}/mês
+                        </p>
+                      </div>
+                      {unit.condoFee > 0 && (
+                        <span className="font-screen text-[9px] text-amber-400">
+                          Cond: {formatCurrency(unit.condoFee)}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {canRenovate && renovationPlan ? (
               <div className="bg-slate-900 border-2 border-yellow-500/80 p-4 flex flex-col gap-3">
                 <div className="flex justify-between items-start">
                   <div>
                     <h5 className="font-pixel text-xs text-yellow-400">
-                      PRÓXIMA REFORMA DISPONÍVEL:
+                      PRÓXIMO CONJUNTO / SALA ANEXA DISPONÍVEL:
                     </h5>
                     <p className="font-screen text-xs text-white mt-1">
                       {renovationPlan.description}
@@ -167,7 +219,7 @@ export const OfficeRenovationModal: React.FC<OfficeRenovationModalProps> = ({
 
                 <div className="bg-slate-950 p-3 border border-slate-700 space-y-1 text-xs">
                   <div className="flex justify-between text-slate-300">
-                    <span>Investimento na Empreiteira:</span>
+                    <span>Investimento / Caução Inicial:</span>
                     <span className="font-bold text-rose-400">
                       {formatCurrency(renovationPlan.cost)}
                     </span>
@@ -210,18 +262,141 @@ export const OfficeRenovationModal: React.FC<OfficeRenovationModalProps> = ({
                   Este imóvel (ex: garagem suburbana) atingiu sua limitação física definitiva ({ceilingMax} mesas).
                 </p>
                 <p className="font-screen text-xs text-amber-300">
-                  Para acomodar uma equipe maior, acesse a aba <strong>&ldquo;3. Mudar de Sede&rdquo;</strong> e alugue um imóvel corporativo mais amplo.
+                  Para acomodar uma equipe maior, acesse a aba <strong>&ldquo;4. Mudar de Sede&rdquo;</strong> e alugue um imóvel corporativo mais amplo.
                 </p>
               </div>
             ) : (
               <div className="p-4 bg-slate-900 border-2 border-emerald-700 text-center space-y-2">
                 <PixelBadge bg="#16a34a">TETO MÁXIMO ATINGIDO</PixelBadge>
                 <p className="font-screen text-xs text-slate-300">
-                  Todas as reformas possíveis para este endereço foram concluídas! Capacidade máxima liberada: <strong>{ceilingMax} mesas</strong>.
+                  Todas as salas e anexos disponíveis para este endereço foram alugados! Capacidade máxima liberada: <strong>{ceilingMax} mesas</strong>.
                 </p>
                 <p className="font-screen text-xs text-amber-300">
                   Para continuar a expansão do seu império, mude para uma laje corporativa maior.
                 </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ABA 2: LIMPEZA & CONDOMÍNIO */}
+        {activeTab === 'limpeza' && (
+          <div className="flex flex-col gap-4">
+            <div>
+              <h4 className="font-pixel text-xs text-amber-300 flex items-center gap-2">
+                <Sparkles size={14} /> REGRAS CONDOMINIAIS & HIGIENE PREDIAL
+              </h4>
+              <p className="font-screen text-xs text-slate-400 mt-1">
+                Condomínios comerciais exigem a conservação das salas. A ausência de limpeza gera advertência predial e MULTA DE R$ 800,00!
+              </p>
+            </div>
+
+            {/* Medidor de Limpeza Atual */}
+            <div className="p-4 bg-slate-900 border border-slate-700 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="font-pixel text-xs text-white">Nível de Higiene do Escritório:</span>
+                  <p className="font-screen text-xs text-slate-400 mt-0.5">
+                    Decai 15% ao dia se não houver funcionário CLT ou empresa terceirizada.
+                  </p>
+                </div>
+                <span
+                  className={`font-pixel text-sm font-bold ${
+                    company.cleanlinessLevel < 20
+                      ? 'text-rose-400'
+                      : company.cleanlinessLevel < 40
+                      ? 'text-amber-400'
+                      : 'text-emerald-400'
+                  }`}
+                >
+                  {company.cleanlinessLevel}%
+                </span>
+              </div>
+
+              <ProgressBarContainer>
+                <ProgressBarFill
+                  $percent={company.cleanlinessLevel}
+                  $color={
+                    company.cleanlinessLevel < 20
+                      ? '#ef4444'
+                      : company.cleanlinessLevel < 40
+                      ? '#f59e0b'
+                      : '#10b981'
+                  }
+                />
+              </ProgressBarContainer>
+
+              <div className="flex justify-between font-screen text-[10px] text-slate-400">
+                <span>0% Multa Crítica (R$ 800)</span>
+                <span>40% Advertência do Síndico</span>
+                <span>100% Impecável</span>
+              </div>
+            </div>
+
+            {/* Serviços e Prestadores */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {/* Opção 1: Terceirizada */}
+              <div className="p-3 bg-slate-900 border border-slate-700 flex flex-col justify-between gap-3">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="font-pixel text-[10px] text-amber-300">EMPRESA TERCEIRIZADA</span>
+                    <PixelBadge bg={company.cleaningServiceType === 'outsourced' ? '#059669' : '#334155'}>
+                      {company.cleaningServiceType === 'outsourced' ? 'ATIVO' : 'INATIVO'}
+                    </PixelBadge>
+                  </div>
+                  <p className="font-screen text-xs text-slate-300">
+                    Contrata equipe predial terceirizada. Custa <strong>R$ 450,00/mês</strong> debitados no dia 1º de cada mês.
+                  </p>
+                </div>
+
+                <div>
+                  {company.cleaningServiceType === 'outsourced' ? (
+                    <PixelButton
+                      variant="danger"
+                      size="sm"
+                      onClick={() => onSetCleaningService && onSetCleaningService('none')}
+                    >
+                      Cancelar Contrato Terceirizado
+                    </PixelButton>
+                  ) : (
+                    <PixelButton
+                      variant="gold"
+                      size="sm"
+                      onClick={() => onSetCleaningService && onSetCleaningService('outsourced')}
+                    >
+                      Contratar Terceirizada (R$ 450/mês)
+                    </PixelButton>
+                  )}
+                </div>
+              </div>
+
+              {/* Opção 2: Auxiliar CLT */}
+              <div className="p-3 bg-slate-900 border border-slate-700 flex flex-col justify-between gap-3">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="font-pixel text-[10px] text-sky-300">AUXILIAR DE LIMPEZA CLT</span>
+                    <PixelBadge bg={hasCltCleaner ? '#059669' : '#334155'}>
+                      {hasCltCleaner ? 'EMPREGADO ATIVO' : 'SEM AUXILIAR'}
+                    </PixelBadge>
+                  </div>
+                  <p className="font-screen text-xs text-slate-300">
+                    {hasCltCleaner
+                      ? 'Você possui um colaborador com cargo de Auxiliar cuidando da conservação do escritório.'
+                      : 'Você pode admitir um profissional CLT com cargo de Auxiliar na aba de Recrutamento.'}
+                  </p>
+                </div>
+
+                <div className="font-screen text-[10px] text-slate-400">
+                  {hasCltCleaner ? '✅ Higiene garantida pela equipe interna' : '💡 Dica: Auxiliares CLT também mantêm o escritório limpo'}
+                </div>
+              </div>
+            </div>
+
+            {/* Histórico de Infrações */}
+            {company.condoViolationsCount > 0 && (
+              <div className="p-3 bg-rose-950/40 border border-rose-800 text-rose-300 text-xs flex items-center justify-between">
+                <span>⚠️ Multas de condomínio sofridas até o momento:</span>
+                <span className="font-pixel font-bold text-rose-400">{company.condoViolationsCount} (R$ {company.condoViolationsCount * 800})</span>
               </div>
             )}
           </div>

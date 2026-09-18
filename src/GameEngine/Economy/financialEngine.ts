@@ -3,6 +3,7 @@ import { addRevenue, addExpense, payMonthlyRent, payLoanInstallment, resetDailyC
 import { recordSale, produceStock, addXP } from '@/Core/Redux/slices/companySlice';
 import { addNotification } from '@/Core/Redux/slices/gameSlice';
 import { formatCurrency } from '@/Shared/Utils/formatters';
+import { OUTSOURCED_CLEANING_MONTHLY_COST } from '@/Shared/Constants/officeCatalog';
 
 export const processHourlyEconomy = (dispatch: AppDispatch, state: RootState) => {
   const { game, company, employee } = state;
@@ -73,15 +74,40 @@ export const processHourlyEconomy = (dispatch: AppDispatch, state: RootState) =>
   if (hour === 18) {
     dispatch(resetDailyCounters());
 
-    // Primeiro dia do mês: Cobrança de Aluguel e Parcela do Empréstimo
+    // Primeiro dia do mês: Cobrança de Aluguel, Condomínio e Parcela do Empréstimo
     if (day === 1) {
       dispatch(payMonthlyRent({ day, month }));
       dispatch(payLoanInstallment({ day, month }));
+
+      if (company.condoFee && company.condoFee > 0) {
+        dispatch(
+          addExpense({
+            amount: company.condoFee,
+            category: 'aluguel',
+            description: `Taxa de Condomínio Predial (${company.officeBuilding?.name || 'Sede'})`,
+            day,
+            month,
+          })
+        );
+      }
+
+      if (company.cleaningServiceType === 'outsourced') {
+        dispatch(
+          addExpense({
+            amount: OUTSOURCED_CLEANING_MONTHLY_COST,
+            category: 'fornecedores',
+            description: 'Mensalidade de Serviços Terceirizados de Limpeza Predial',
+            day,
+            month,
+          })
+        );
+      }
+
       dispatch(
         addNotification({
           time: { day, hour },
-          title: 'Vencimentos Mensais Debitado',
-          message: `O aluguel (${formatCurrency(state.finance.monthlyRent)}) e a parcela do empréstimo (${formatCurrency(state.finance.bankLoan.monthlyInstallment)}) foram debitados da conta.`,
+          title: 'Vencimentos Mensais Debitados',
+          message: `Aluguel (${formatCurrency(state.finance.monthlyRent)}), condomínio (${formatCurrency(company.condoFee || 0)}) e empréstimo (${formatCurrency(state.finance.bankLoan.monthlyInstallment)}) foram debitados.`,
           type: 'warning',
         })
       );

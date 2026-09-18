@@ -25,19 +25,33 @@ export interface OfficeExpansionPlan {
   description: string;
 }
 
+export interface OfficePhysicalUnit {
+  id: string;
+  name: string;        // Ex: "Conjunto 401 (Principal)", "Sala 402 (Anexo B)"
+  roomName: string;    // Ex: "Operações", "Anexo B"
+  desksCapacity: number;
+  monthlyRent: number;
+  condoFee: number;
+  initialDeposit: number;
+  isMainUnit: boolean;
+}
+
 export interface OfficeBuildingOption {
   id: string;
   name: string;
   description: string;
   monthlyRent: number;
+  condoFee: number;        // Taxa de condomínio predial mensal (R$ 0 na garagem)
   baseDesks: number;       // Capacidade física inicial
-  maxDesks: number;        // Teto máximo com reformas
+  maxDesks: number;        // Teto máximo com anexos/salas adicionais
   isExpandable: boolean;
   expansionPlan?: OfficeExpansionPlan;
   initialDeposit: number;
   prestigeLevel: number;
   perks: string[];
 }
+
+export type CleaningServiceType = 'none' | 'clt_cleaner' | 'outsourced';
 
 export type OfficeComfortUpgradeId = 'ac_central' | 'gourmet_coffee' | 'soundproof' | 'executive_decor';
 
@@ -114,7 +128,9 @@ export type EmployeeStatus =
   | 'in_meeting'
   | 'requesting_leave'
   | 'requesting_raise'
-  | 'incident';
+  | 'incident'
+  | 'not_arrived'
+  | 'arriving';
 
 export interface EmployeeSkills {
   competence: number; // 1 - 100
@@ -214,7 +230,7 @@ export interface UrgentAlertAction {
   id: string;
   label: string;
   tone: 'emergency' | 'neutral';
-  actionType: 'dismiss' | 'inject_capital' | 'repair_all' | 'counter_offer';
+  actionType: 'dismiss' | 'inject_capital' | 'repair_all' | 'counter_offer' | 'hire_cleaning_urgent';
 }
 
 export interface UrgentAlert {

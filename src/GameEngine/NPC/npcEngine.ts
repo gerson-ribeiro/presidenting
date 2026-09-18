@@ -1,10 +1,22 @@
 import type { AppDispatch, RootState } from '@/Core/Redux/store';
 import { updateEmployeeStatus, updateEmployeeMorale, fireEmployee } from '@/Core/Redux/slices/employeeSlice';
-import { breakWorkstation } from '@/Core/Redux/slices/companySlice';
+import { breakWorkstation, updateCleanliness, recordCondoViolation } from '@/Core/Redux/slices/companySlice';
+import { addExpense } from '@/Core/Redux/slices/financeSlice';
 import { addNotification } from '@/Core/Redux/slices/gameSlice';
+import { CONDO_FINE_AMOUNT } from '@/Shared/Constants/officeCatalog';
 import type { Employee, EmployeeStatus } from '@/Shared/Types';
 
 const thoughtsByStatus: Record<EmployeeStatus, string[]> = {
+  not_arrived: [
+    'A caminho do trabalho...',
+    'Pegando transporte público até o escritório.',
+    'Aguardando o início do expediente corporativo.',
+  ],
+  arriving: [
+    'Cheguei no prédio! Batendo o ponto na portaria.',
+    'Subindo pelo elevador para a sala da empresa.',
+    'Entrando no salão operacional e organizando a mesa.',
+  ],
   working: [
     'Preenchendo planilhas e batendo metas.',
     'Concentrado para não errar a entrega de hoje.',
@@ -53,7 +65,11 @@ const getRandomThought = (status: EmployeeStatus): string => {
 
 export const processHourlyNPCs = (dispatch: AppDispatch, state: RootState) => {
   const { employee, company, game } = state;
-  const { hour, day } = game.time;
+  const { hour, day, month } = game.time;
+
+  if (game.dayPhase === 'planning') {
+    return;
+  }
 
   employee.employees.forEach((emp: Employee) => {
     // Se não tem mesa e precisa, fica desmotivado
@@ -177,4 +193,50 @@ export const processHourlyNPCs = (dispatch: AppDispatch, state: RootState) => {
       })
     );
   });
+
+  // Rotina de Conservação & Higiene Predial (Condomínio Comercial)
+  if (hour === 18 && company.condoFee > 0) {
+    const hasCleaner =
+      company.cleaningServiceType === 'outsourced' ||
+      employee.employees.some((e) => e.role === 'auxiliar');
+
+    if (hasCleaner) {
+      if (company.cleanlinessLevel < 100) {
+        dispatch(updateCleanliness(20));
+      }
+    } else {
+      const newCleanliness = Math.max(0, company.cleanlinessLevel - 15);
+      dispatch(updateCleanliness(-15));
+
+      if (newCleanliness < 20) {
+        dispatch(
+          addExpense({
+            amount: CONDO_FINE_AMOUNT,
+            category: 'outros',
+            description: `Multa do Condomínio por Infração de Higiene Predial (${company.officeBuilding?.name || 'Sede'})`,
+            day,
+            month,
+          })
+        );
+        dispatch(recordCondoViolation());
+        dispatch(
+          addNotification({
+            time: { day, hour },
+            title: '🚨 MULTA DO CONDOMÍNIO APLICADA: R$ 800',
+            message: `A administração predial multou a empresa em R$ ${CONDO_FINE_AMOUNT} por falta de limpeza no escritório! Contrate uma diarista ou admita um auxiliar CLT imediatamente.`,
+            type: 'danger',
+          })
+        );
+      } else if (newCleanliness < 40) {
+        dispatch(
+          addNotification({
+            time: { day, hour },
+            title: '⚠️ ADVERTÊNCIA DO CONDOMÍNIO',
+            message: 'A administração predial advertiu acúmulo de sujeira no escritório. Contrate serviços de limpeza antes que seja aplicada multa de R$ 800!',
+            type: 'warning',
+          })
+        );
+      }
+    }
+  }
 };

@@ -2,6 +2,10 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import companyReducer, {
   expandOfficeCapacity,
+  rentAdditionalUnit,
+  setCleaningService,
+  updateCleanliness,
+  recordCondoViolation,
   installComfortUpgrade,
   relocateOffice,
   type CompanyState,
@@ -39,6 +43,22 @@ const mockCompany: CompanyState = {
     Financeiro: { department: 'Financeiro', assignedLeaderId: null, activeDirectives: [] },
     Juridico: { department: 'Juridico', assignedLeaderId: null, activeDirectives: [] },
   },
+  condoFee: 200,
+  cleanlinessLevel: 100,
+  cleaningServiceType: 'none',
+  condoViolationsCount: 0,
+  physicalUnits: [
+    {
+      id: 'unit-1',
+      name: 'Casa Principal',
+      roomName: 'Operações',
+      desksCapacity: 4,
+      monthlyRent: 1600,
+      condoFee: 200,
+      initialDeposit: 1600,
+      isMainUnit: true,
+    },
+  ],
   president: {
     name: 'Presidente',
     skinToneIndex: 1,
@@ -129,18 +149,54 @@ describe('Fluxo 11: Sistema de Gestão Predial, Reformas e Mudança de Sede', ()
 
     expect(screen.getByText('🏗️ GESTÃO PREDIAL, REFORMAS & SEDE')).toBeInTheDocument();
     expect(screen.getByText('Casa Comercial Antiga')).toBeInTheDocument();
-    expect(screen.getByText(/Derrubada de divisórias drywall/i)).toBeInTheDocument();
+    expect(screen.getByText(/Aluguel e unificação de edícula anexa aos fundos/i)).toBeInTheDocument();
 
     const renovateBtn = screen.getByText(/Contratar Reforma/i);
     fireEvent.click(renovateBtn);
     expect(onRenovate).toHaveBeenCalled();
 
     // Troca para aba Conforto
-    fireEvent.click(screen.getByText(/2. Conforto & Climatização/i));
+    fireEvent.click(screen.getByText(/Conforto & Climatização/i));
     expect(screen.getByText('Ar Condicionado Central')).toBeInTheDocument();
 
     // Troca para aba Mudar de Sede
-    fireEvent.click(screen.getByText(/3. Mudar de Sede/i));
+    fireEvent.click(screen.getByText(/Mudar de Sede/i));
     expect(screen.getByText('Andar Corporativo na Av. Paulista')).toBeInTheDocument();
+
+    // Troca para aba Limpeza & Condomínio
+    fireEvent.click(screen.getByText(/Limpeza & Condomínio/i));
+    expect(screen.getByText(/REGRAS CONDOMINIAIS & HIGIENE PREDIAL/i)).toBeInTheDocument();
+    expect(screen.getByText(/Nível de Higiene do Escritório:/i)).toBeInTheDocument();
+  });
+
+  it('Reducers rentAdditionalUnit e setCleaningService devem gerenciar unidades físicas e higiene', () => {
+    let state = companyReducer(
+      mockCompany,
+      rentAdditionalUnit({
+        unitName: 'Anexo B - Sala Conjugada',
+        roomName: 'Anexo B',
+        addedDesks: 2,
+        monthlyRent: 500,
+        condoFee: 150,
+        initialDeposit: 3500,
+      })
+    );
+
+    expect(state.currentOfficeMaxDesks).toBe(6);
+    expect(state.condoFee).toBe(350); // 200 + 150
+    expect(state.physicalUnits.length).toBe(2);
+    expect(state.physicalUnits[1].name).toBe('Anexo B - Sala Conjugada');
+
+    // Higiene e conservação
+    state = companyReducer(state, updateCleanliness(-30));
+    expect(state.cleanlinessLevel).toBe(70);
+
+    state = companyReducer(state, recordCondoViolation());
+    expect(state.condoViolationsCount).toBe(1);
+    expect(state.cleanlinessLevel).toBe(45);
+
+    state = companyReducer(state, setCleaningService('outsourced'));
+    expect(state.cleaningServiceType).toBe('outsourced');
+    expect(state.cleanlinessLevel).toBe(100);
   });
 });

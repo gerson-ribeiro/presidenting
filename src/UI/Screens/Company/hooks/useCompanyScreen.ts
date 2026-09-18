@@ -20,7 +20,8 @@ import {
   produceStock,
   assignDepartmentLeader,
   toggleDelegationDirective,
-  expandOfficeCapacity,
+  rentAdditionalUnit,
+  setCleaningService,
   installComfortUpgrade,
   relocateOffice,
 } from '@/Core/Redux/slices/companySlice';
@@ -39,6 +40,8 @@ import {
   resolveLawsuit,
   updateEmployeeMorale,
   updateEmployeeStatus,
+  triggerEmployeeArrivals,
+  resetEmployeesForPlanningPhase,
 } from '@/Core/Redux/slices/employeeSlice';
 import { useGameLoop } from '@/GameEngine/Loop/gameLoop';
 import type {
@@ -496,6 +499,16 @@ export const useCompanyScreen = () => {
           })
         );
       }
+    } else if (actionType === 'hire_cleaning_urgent') {
+      dispatch(setCleaningService('outsourced'));
+      dispatch(
+        addNotification({
+          time: { day: game.time.day, hour: game.time.hour },
+          title: 'Serviço de Limpeza Terceirizado Contratado',
+          message: 'Equipe terceirizada acionada em caráter de urgência para regularizar as normas do condomínio!',
+          type: 'success',
+        })
+      );
     }
 
     dispatch(setUrgentAlert(null));
@@ -512,11 +525,12 @@ export const useCompanyScreen = () => {
 
   const handleStartDay = useCallback(() => {
     dispatch(startDay());
+    dispatch(triggerEmployeeArrivals());
     dispatch(
       addNotification({
         time: { day: game.time.day, hour: game.time.hour },
         title: 'Expediente Iniciado',
-        message: `As operações do dia ${game.time.day} começaram. A equipe está nos postos!`,
+        message: `As operações do dia ${game.time.day} começaram. A equipe bateu o ponto e sentou nas mesas!`,
         type: 'info',
       })
     );
@@ -557,12 +571,27 @@ export const useCompanyScreen = () => {
   const handleAdvanceToNextDay = useCallback(() => {
     dispatch(advanceToNextDay());
     dispatch(resetDailyCounters());
+    dispatch(resetEmployeesForPlanningPhase());
   }, [dispatch]);
 
   const handleReturnToMenu = useCallback(() => {
     dispatch(setSpeed(0));
     dispatch(setScreenMode('main_menu'));
   }, [dispatch]);
+
+  const handleSetCleaningService = useCallback((service: 'none' | 'clt_cleaner' | 'outsourced') => {
+    dispatch(setCleaningService(service));
+    dispatch(
+      addNotification({
+        time: { day: game.time.day, hour: game.time.hour },
+        title: 'Serviço de Limpeza Predial Atualizado',
+        message: service === 'outsourced'
+          ? 'Empresa terceirizada de limpeza contratada (R$ 450/mês). O escritório será limpo diariamente!'
+          : 'Serviço terceirizado de limpeza suspenso.',
+        type: service === 'outsourced' ? 'success' : 'warning',
+      })
+    );
+  }, [dispatch, game.time]);
 
   const handlePerformRenovation = useCallback(() => {
     const building = company.officeBuilding;
@@ -576,8 +605,8 @@ export const useCompanyScreen = () => {
       dispatch(
         addNotification({
           time: { day: game.time.day, hour: game.time.hour },
-          title: 'Saldo Insuficiente para Obras',
-          message: `Você precisa de ${formatCurrency(plan.cost)} para contratar a empreiteira.`,
+          title: 'Saldo Insuficiente para Expansão',
+          message: `Você precisa de ${formatCurrency(plan.cost)} para alugar o anexo/sala conjugada.`,
           type: 'danger',
         })
       );
@@ -588,13 +617,25 @@ export const useCompanyScreen = () => {
       addExpense({
         amount: plan.cost,
         category: 'equipamentos',
-        description: `Reforma predial: ${plan.description}`,
+        description: `Locação e caução de sala anexa: ${plan.description}`,
         day: game.time.day,
         month: game.time.month,
       })
     );
 
-    dispatch(expandOfficeCapacity({ addedDesks: plan.addedDesks }));
+    const unitIndex = (company.physicalUnits?.length || 1) + 1;
+    const addedCondo = Math.round((building.condoFee || 0) * (plan.addedDesks / building.baseDesks));
+
+    dispatch(
+      rentAdditionalUnit({
+        unitName: `Anexo ${String.fromCharCode(64 + unitIndex)} - ${plan.description}`,
+        roomName: `Anexo ${String.fromCharCode(64 + unitIndex)}`,
+        addedDesks: plan.addedDesks,
+        monthlyRent: plan.rentIncrease || 0,
+        condoFee: addedCondo,
+        initialDeposit: plan.cost,
+      })
+    );
 
     if (plan.rentIncrease && plan.rentIncrease > 0) {
       dispatch(setMonthlyRent(finance.monthlyRent + plan.rentIncrease));
@@ -607,12 +648,12 @@ export const useCompanyScreen = () => {
     dispatch(
       addNotification({
         time: { day: game.time.day, hour: game.time.hour },
-        title: 'Obras Concluídas com Sucesso!',
-        message: `A sede foi reformada: +${plan.addedDesks} estações de trabalho liberadas!`,
+        title: 'Nova Sala/Anexo Alugado com Sucesso!',
+        message: `Espaço incorporado à sede: +${plan.addedDesks} estações de trabalho liberadas!`,
         type: 'success',
       })
     );
-  }, [company.officeBuilding, company.currentOfficeMaxDesks, finance.cash, finance.monthlyRent, game.time, dispatch]);
+  }, [company.officeBuilding, company.currentOfficeMaxDesks, company.physicalUnits, finance.cash, finance.monthlyRent, game.time, dispatch]);
 
   const handleBuyComfortUpgrade = useCallback((upgradeId: OfficeComfortUpgradeId) => {
     const upgrade = COMFORT_UPGRADES.find((u) => u.id === upgradeId);
@@ -748,6 +789,8 @@ export const useCompanyScreen = () => {
     handleEndDay,
     handleAdvanceToNextDay,
     handleReturnToMenu,
+    hasCltCleaner: employee.employees.some((e) => e.role === 'auxiliar'),
+    handleSetCleaningService,
     setSelectedEmployeeId: (id: string | null) => dispatch(setSelectedEmployeeId(id)),
   };
 };

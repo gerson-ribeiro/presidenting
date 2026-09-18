@@ -64,6 +64,8 @@ export const CompanyScreenTemplate: React.FC = () => {
     handleEndDay,
     handleAdvanceToNextDay,
     handleReturnToMenu,
+    hasCltCleaner,
+    handleSetCleaningService,
     setSelectedEmployeeId,
   } = useCompanyScreen();
 
@@ -252,7 +254,9 @@ export const CompanyScreenTemplate: React.FC = () => {
         onClose={handleCloseRenovations}
         company={company}
         finance={finance}
+        hasCltCleaner={hasCltCleaner}
         onPerformRenovation={handlePerformRenovation}
+        onSetCleaningService={handleSetCleaningService}
         onBuyComfortUpgrade={handleBuyComfortUpgrade}
         onRelocateOffice={handleRelocateOffice}
       />

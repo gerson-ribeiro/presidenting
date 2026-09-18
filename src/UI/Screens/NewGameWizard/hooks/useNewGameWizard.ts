@@ -303,6 +303,8 @@ export const useNewGameWizard = () => {
       }
       return {
         ...emp,
+        status: 'not_arrived',
+        currentThought: 'Aguardando o início do expediente para começar a produzir.',
         workstationId: assignedDesk ? assignedDesk.id : null,
         hiredAtDay: 1,
       };

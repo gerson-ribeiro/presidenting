@@ -76,6 +76,26 @@ export const useGameLoop = () => {
       dispatch(setSpeed(0));
       return;
     }
+
+    // 4. Risco Iminente de Multa de Condomínio por Higiene (< 20%)
+    if (company.condoFee > 0 && company.cleanlinessLevel < 20 && company.cleaningServiceType === 'none') {
+      const hasCleaner = employee.employees.some((e) => e.role === 'auxiliar');
+      if (!hasCleaner) {
+        const alert: UrgentAlert = {
+          id: `alert-condo-${Date.now()}`,
+          type: 'critical_break',
+          title: 'INFRAÇÃO CONDOMINIAL: HIGIENE CRÍTICA',
+          description: `O escritório atingiu nível crítico de limpeza (${company.cleanlinessLevel}%). A administração predial impôs risco iminente de multa de R$ 800!`,
+          actions: [
+            { id: 'hire_cleaning', label: 'Contratar Limpeza Terceirizada (R$ 450/mês)', tone: 'emergency', actionType: 'hire_cleaning_urgent' },
+            { id: 'ack', label: 'Adiar e Assumir Risco de Multa', tone: 'neutral', actionType: 'dismiss' },
+          ],
+        };
+        dispatch(setUrgentAlert(alert));
+        dispatch(setSpeed(0));
+        return;
+      }
+    }
   };
 
   useEffect(() => {

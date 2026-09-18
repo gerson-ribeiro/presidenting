@@ -16,10 +16,11 @@ import { PixelBadge } from '@/UI/Components/atom/PixelBadge';
 import { PixelButton } from '@/UI/Components/atom/PixelButton';
 import type { Employee, Workstation } from '@/Shared/Types';
 import type { CompanyState } from '@/Core/Redux/slices/companySlice';
-import { getRoleTitle } from '@/Shared/Utils/formatters';
+import { formatCurrency, getRoleTitle } from '@/Shared/Utils/formatters';
 import {
   Building,
   Monitor,
+  MonitorOff,
   Coffee,
   PlusCircle,
   Wrench,
@@ -107,10 +108,41 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
               <PixelBadge bg="#0284c7">
                 {company.salesChannel === 'loja_fisica' ? '🏬 Loja Física' : '🌐 E-Commerce'}
               </PixelBadge>
+              {company.condoFee > 0 && (
+                <PixelBadge bg="#334155">
+                  Condomínio: {formatCurrency(company.condoFee)}/mês
+                </PixelBadge>
+              )}
             </div>
-            <p className="font-screen text-[10px] text-slate-400 mt-0.5">
-              Capacidade Predial: {currentDesksCount}/{currentMax} Liberadas (Teto: {ceilingMax} Mesas)
-            </p>
+            <div className="flex items-center gap-3 mt-0.5">
+              <p className="font-screen text-[10px] text-slate-400">
+                Capacidade: {currentDesksCount}/{currentMax} Liberadas (Teto: {ceilingMax} Mesas)
+              </p>
+              {company.condoFee > 0 && (
+                <div className="flex items-center gap-1.5 font-screen text-[10px]">
+                  <span className="text-slate-400">🧹 Higiene:</span>
+                  <div className="w-14 bg-slate-950 h-2 border border-slate-700 overflow-hidden">
+                    <div
+                      className={`h-full transition-all ${
+                        company.cleanlinessLevel < 20
+                          ? 'bg-rose-500'
+                          : company.cleanlinessLevel < 40
+                          ? 'bg-amber-500'
+                          : 'bg-emerald-500'
+                      }`}
+                      style={{ width: `${company.cleanlinessLevel}%` }}
+                    />
+                  </div>
+                  <span
+                    className={`font-pixel text-[8px] ${
+                      company.cleanlinessLevel < 40 ? 'text-rose-400 animate-pulse' : 'text-emerald-400'
+                    }`}
+                  >
+                    {company.cleanlinessLevel}%
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -240,6 +272,135 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
               }
 
               if (assignedEmp) {
+                if (assignedEmp.status === 'not_arrived') {
+                  return (
+                    <DeskCard
+                      key={desk.id}
+                      $isOccupied={false}
+                      $isBroken={false}
+                      onClick={() => onSelectEmployee(assignedEmp)}
+                      className="border-slate-700 bg-slate-900/60 hover:border-slate-500"
+                    >
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="font-pixel text-[9px] text-slate-400 truncate max-w-[110px]">
+                          {desk.name}
+                        </span>
+                        <PixelBadge bg="#475569">NÃO CHEGOU</PixelBadge>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 my-1 opacity-70">
+                        <div className="w-10 h-10 bg-slate-950 border border-dashed border-slate-700 flex flex-col items-center justify-center text-slate-500 shrink-0">
+                          <MonitorOff size={18} className="text-slate-600" />
+                          <span className="font-screen text-[7px] text-slate-500">Standby</span>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <span className="font-pixel text-[10px] text-slate-300 block truncate">
+                            {assignedEmp.name}
+                          </span>
+                          <span className="font-screen text-[9px] text-slate-500 block mt-0.5">
+                            Fora do expediente (PC Desligado)
+                          </span>
+                          <span className="font-pixel text-[8px] text-slate-600 block mt-0.5">
+                            {getRoleTitle(assignedEmp.role)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="mt-2 pt-1 border-t border-slate-800 flex items-center justify-between font-screen text-[8px] text-slate-500">
+                        <span className="italic truncate max-w-[130px]">
+                          &ldquo;{assignedEmp.currentThought}&rdquo;
+                        </span>
+                        <span className="text-[10px]">💤</span>
+                      </div>
+                    </DeskCard>
+                  );
+                }
+
+                if (assignedEmp.status === 'coffee') {
+                  return (
+                    <DeskCard
+                      key={desk.id}
+                      $isOccupied={true}
+                      $isBroken={false}
+                      onClick={() => onSelectEmployee(assignedEmp)}
+                      className="border-amber-700/60 bg-amber-950/20"
+                    >
+                      <EmoteBubble title="Na Copa">☕</EmoteBubble>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="font-pixel text-[9px] text-amber-300 truncate max-w-[110px]">
+                          {desk.name}
+                        </span>
+                        <PixelBadge bg="#d97706">NA COPA</PixelBadge>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 my-1">
+                        <div className="w-10 h-10 bg-slate-950 border border-amber-800/60 flex items-center justify-center text-amber-400 shrink-0">
+                          <Coffee size={20} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <span className="font-pixel text-[10px] text-white block truncate">
+                            {assignedEmp.name}
+                          </span>
+                          <span className="font-screen text-[9px] text-amber-400 block">
+                            ☕ Na Copa (Pausa café)
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="mt-2 pt-1 border-t border-slate-700/60 flex items-center justify-between font-screen text-[8px] text-slate-400">
+                        <span className="italic truncate max-w-[130px]">
+                          &ldquo;{assignedEmp.currentThought}&rdquo;
+                        </span>
+                        <UserCheck size={10} className="text-amber-400 shrink-0" />
+                      </div>
+                    </DeskCard>
+                  );
+                }
+
+                if (assignedEmp.status === 'toilet') {
+                  return (
+                    <DeskCard
+                      key={desk.id}
+                      $isOccupied={true}
+                      $isBroken={false}
+                      onClick={() => onSelectEmployee(assignedEmp)}
+                      className="border-teal-700/60 bg-teal-950/20"
+                    >
+                      <EmoteBubble title="No Banheiro">🚽</EmoteBubble>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="font-pixel text-[9px] text-teal-300 truncate max-w-[110px]">
+                          {desk.name}
+                        </span>
+                        <PixelBadge bg="#0d9488">NO BANHEIRO</PixelBadge>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 my-1">
+                        <div className="w-10 h-10 bg-slate-950 border border-teal-800/60 flex items-center justify-center text-teal-400 shrink-0">
+                          <Layers size={20} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <span className="font-pixel text-[10px] text-white block truncate">
+                            {assignedEmp.name}
+                          </span>
+                          <span className="font-screen text-[9px] text-teal-400 block">
+                            🚻 No Sanitário
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="mt-2 pt-1 border-t border-slate-700/60 flex items-center justify-between font-screen text-[8px] text-slate-400">
+                        <span className="italic truncate max-w-[130px]">
+                          &ldquo;{assignedEmp.currentThought}&rdquo;
+                        </span>
+                        <UserCheck size={10} className="text-teal-400 shrink-0" />
+                      </div>
+                    </DeskCard>
+                  );
+                }
+
+                const isWorking = assignedEmp.status === 'working';
+                const isArriving = assignedEmp.status === 'arriving';
+
                 return (
                   <DeskCard
                     key={desk.id}
@@ -255,7 +416,9 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
                       <span className="font-pixel text-[9px] text-sky-400 truncate max-w-[110px]">
                         {desk.name}
                       </span>
-                      <PixelBadge bg="#1e3a8a">{getRoleTitle(assignedEmp.role)}</PixelBadge>
+                      <PixelBadge bg={isArriving ? '#0284c7' : '#1e3a8a'}>
+                        {isArriving ? 'CHEGANDO' : getRoleTitle(assignedEmp.role)}
+                      </PixelBadge>
                     </div>
 
                     <div className="flex items-center gap-2.5 my-1">
@@ -269,8 +432,18 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
                           {assignedEmp.name}
                         </span>
                         <div className="flex items-center gap-1 font-screen text-[9px] text-emerald-400 mt-0.5">
-                          <span>Digitando</span>
-                          <TypingIndicator>...</TypingIndicator>
+                          {isWorking ? (
+                            <>
+                              <span>Digitando</span>
+                              <TypingIndicator>...</TypingIndicator>
+                            </>
+                          ) : isArriving ? (
+                            <span className="text-sky-400 animate-pulse">🚶‍♂️ Bateu ponto / Sentando...</span>
+                          ) : assignedEmp.status === 'gossiping' ? (
+                            <span className="text-purple-400">💬 Fofocando</span>
+                          ) : (
+                            <span className="text-slate-400">😴 Enrolando</span>
+                          )}
                         </div>
                         <div className="w-full bg-slate-800 h-1.5 mt-1 overflow-hidden">
                           <div
