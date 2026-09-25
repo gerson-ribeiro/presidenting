@@ -291,4 +291,31 @@ describe('Fluxo 20: Motor social', () => {
     });
     expect(nextState.employees[2]).toEqual(state.employees[2]);
   });
+
+  it('não cria relação quando evento direcionado não possui efeitos relacionais', () => {
+    const state = createState(
+      createEmployee('joao', 'João'),
+      createEmployee('maria', 'Maria'),
+    );
+
+    const nextState = employeeReducer(state, applySocialEventEffects({
+      actorEmployeeId: 'joao',
+      targetEmployeeId: 'maria',
+      moraleDelta: 5,
+      thought: 'O evento afetou apenas a moral.',
+    }));
+
+    expect(nextState.employees[0]).toMatchObject({
+      morale: 75,
+      currentThought: 'O evento afetou apenas a moral.',
+    });
+    expect(nextState.employees[1]).toMatchObject({
+      morale: 75,
+      currentThought: 'O evento afetou apenas a moral.',
+    });
+    expect(nextState.employees[0].relationshipIds).toEqual({});
+    expect(nextState.employees[0].relationshipScores).toEqual({});
+    expect(nextState.employees[1].relationshipIds).toEqual({});
+    expect(nextState.employees[1].relationshipScores).toEqual({});
+  });
 });

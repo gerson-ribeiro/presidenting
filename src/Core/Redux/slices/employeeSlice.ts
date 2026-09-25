@@ -338,12 +338,14 @@ export const employeeSlice = createSlice({
       if (target) {
         applyEmployeeSocialDeltas(target, action.payload);
         target.currentThought = thought;
-        updateRelationshipPair(
-          actor,
-          target,
-          relationshipScoreDelta,
-          relationshipKind,
-        );
+        if (relationshipScoreDelta !== undefined || relationshipKind !== undefined) {
+          updateRelationshipPair(
+            actor,
+            target,
+            relationshipScoreDelta,
+            relationshipKind,
+          );
+        }
       }
     },
     promoteEmployee: (state, action: PayloadAction<{ employeeId: string; newRole: Employee['role']; newSalary: number }>) => {
