@@ -329,7 +329,13 @@ export const employeeSlice = createSlice({
       return initialState;
     },
     loadEmployeeState: (_state, action: PayloadAction<EmployeeState>) => {
-      return action.payload;
+      return {
+        ...action.payload,
+        employees: action.payload.employees.map((employee) => ({
+          ...employee,
+          relationshipScores: employee.relationshipScores ?? {},
+        })),
+      };
     },
   },
 });

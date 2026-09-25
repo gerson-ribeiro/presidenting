@@ -147,6 +147,8 @@ export type EmployeeDailyTask =
   | 'training'
   | 'cleaning';
 
+export type RelationshipKind = 'amigo' | 'rival' | 'romance' | 'neutro';
+
 export interface Employee {
   id: string;
   name: string;
@@ -165,7 +167,8 @@ export interface Employee {
   dailyTask?: EmployeeDailyTask;
   currentThought: string;
   hiredAtDay: number;
-  relationshipIds: Record<string, 'amigo' | 'rival' | 'romance' | 'neutro'>;
+  relationshipIds: Record<string, RelationshipKind>;
+  relationshipScores?: Record<string, number>;
 }
 
 export type ProductDifficulty = 'facil' | 'medio' | 'dificil';
@@ -275,4 +278,10 @@ export interface ActiveDialogue {
   triggerTrait: 'competence' | 'loyalty' | 'drama' | 'initiative';
   situationText: string;
   choices: DialogueChoice[];
+}
+
+export interface OfficeEventSocialContext {
+  actorEmployeeId: string;
+  targetEmployeeId?: string;
+  relationshipKind?: RelationshipKind;
 }
