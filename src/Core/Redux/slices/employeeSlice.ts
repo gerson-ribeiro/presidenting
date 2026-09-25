@@ -1,5 +1,11 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { Employee, Lawsuit, EmployeeDailyTask, DepartmentType } from '@/Shared/Types';
+import type {
+  DepartmentType,
+  Employee,
+  EmployeeDailyTask,
+  Lawsuit,
+  RelationshipKind,
+} from '@/Shared/Types';
 
 export interface EmployeeState {
   employees: Employee[];
@@ -139,6 +145,65 @@ const initialState: EmployeeState = {
   lawsuits: [],
 };
 
+interface EmployeeSocialDeltas {
+  moraleDelta?: number;
+  energyDelta?: number;
+  productivityDelta?: number;
+  dramaDelta?: number;
+}
+
+const clamp = (value: number, min: number, max: number): number => (
+  Math.max(min, Math.min(max, value))
+);
+
+const classifyRelationship = (score: number): RelationshipKind => {
+  if (score >= 35) return 'amigo';
+  if (score <= -35) return 'rival';
+  return 'neutro';
+};
+
+const applyEmployeeSocialDeltas = (
+  employee: Employee,
+  deltas: EmployeeSocialDeltas,
+): void => {
+  if (deltas.moraleDelta !== undefined) {
+    employee.morale = clamp(employee.morale + deltas.moraleDelta, 0, 100);
+  }
+  if (deltas.energyDelta !== undefined) {
+    employee.energy = clamp(employee.energy + deltas.energyDelta, 0, 100);
+  }
+  if (deltas.productivityDelta !== undefined) {
+    employee.productivity = clamp(employee.productivity + deltas.productivityDelta, 0, 100);
+  }
+  if (deltas.dramaDelta !== undefined) {
+    employee.skills.drama = clamp(employee.skills.drama + deltas.dramaDelta, 0, 100);
+  }
+};
+
+const updateRelationshipPair = (
+  employee: Employee,
+  otherEmployee: Employee,
+  scoreDelta = 0,
+  relationshipKind?: RelationshipKind,
+): void => {
+  const currentScore = employee.relationshipScores?.[otherEmployee.id]
+    ?? otherEmployee.relationshipScores?.[employee.id]
+    ?? 0;
+  const currentKind = employee.relationshipIds[otherEmployee.id]
+    ?? otherEmployee.relationshipIds[employee.id]
+    ?? 'neutro';
+  const nextScore = clamp(currentScore + scoreDelta, -100, 100);
+  const nextKind = relationshipKind
+    ?? (currentKind === 'romance' ? 'romance' : classifyRelationship(nextScore));
+
+  employee.relationshipScores ??= {};
+  otherEmployee.relationshipScores ??= {};
+  employee.relationshipScores[otherEmployee.id] = nextScore;
+  otherEmployee.relationshipScores[employee.id] = nextScore;
+  employee.relationshipIds[otherEmployee.id] = nextKind;
+  otherEmployee.relationshipIds[employee.id] = nextKind;
+};
+
 export const employeeSlice = createSlice({
   name: 'employee',
   initialState,
@@ -201,6 +266,84 @@ export const employeeSlice = createSlice({
       const emp = state.employees.find((e) => e.id === action.payload.employeeId);
       if (emp) {
         emp.morale = Math.max(0, Math.min(100, emp.morale + action.payload.delta));
+      }
+    },
+    updateEmployeeRelationship: (
+      state,
+      action: PayloadAction<{
+        employeeId: string;
+        otherEmployeeId: string;
+        scoreDelta?: number;
+        relationshipKind?: RelationshipKind;
+      }>
+    ) => {
+      const { employeeId, otherEmployeeId, scoreDelta, relationshipKind } = action.payload;
+      if (employeeId === otherEmployeeId) return;
+
+      const employee = state.employees.find((item) => item.id === employeeId);
+      const otherEmployee = state.employees.find((item) => item.id === otherEmployeeId);
+      if (!employee || !otherEmployee) return;
+
+      updateRelationshipPair(employee, otherEmployee, scoreDelta, relationshipKind);
+    },
+    applySocialInteraction: (
+      state,
+      action: PayloadAction<EmployeeSocialDeltas & {
+        employeeIds: [string, string];
+        scoreDelta: number;
+        thought: string;
+      }>
+    ) => {
+      const [employeeId, otherEmployeeId] = action.payload.employeeIds;
+      if (employeeId === otherEmployeeId) return;
+
+      const employee = state.employees.find((item) => item.id === employeeId);
+      const otherEmployee = state.employees.find((item) => item.id === otherEmployeeId);
+      if (!employee || !otherEmployee) return;
+
+      applyEmployeeSocialDeltas(employee, action.payload);
+      applyEmployeeSocialDeltas(otherEmployee, action.payload);
+      employee.currentThought = action.payload.thought;
+      otherEmployee.currentThought = action.payload.thought;
+      updateRelationshipPair(employee, otherEmployee, action.payload.scoreDelta);
+    },
+    applySocialEventEffects: (
+      state,
+      action: PayloadAction<EmployeeSocialDeltas & {
+        actorEmployeeId: string;
+        targetEmployeeId?: string;
+        relationshipScoreDelta?: number;
+        relationshipKind?: RelationshipKind;
+        thought: string;
+      }>
+    ) => {
+      const {
+        actorEmployeeId,
+        targetEmployeeId,
+        relationshipScoreDelta,
+        relationshipKind,
+        thought,
+      } = action.payload;
+      const actor = state.employees.find((item) => item.id === actorEmployeeId);
+      if (!actor || actorEmployeeId === targetEmployeeId) return;
+
+      const target = targetEmployeeId === undefined
+        ? undefined
+        : state.employees.find((item) => item.id === targetEmployeeId);
+      if (targetEmployeeId !== undefined && !target) return;
+
+      applyEmployeeSocialDeltas(actor, action.payload);
+      actor.currentThought = thought;
+
+      if (target) {
+        applyEmployeeSocialDeltas(target, action.payload);
+        target.currentThought = thought;
+        updateRelationshipPair(
+          actor,
+          target,
+          relationshipScoreDelta,
+          relationshipKind,
+        );
       }
     },
     promoteEmployee: (state, action: PayloadAction<{ employeeId: string; newRole: Employee['role']; newSalary: number }>) => {
@@ -345,6 +488,9 @@ export const {
   fireEmployee,
   updateEmployeeStatus,
   updateEmployeeMorale,
+  updateEmployeeRelationship,
+  applySocialInteraction,
+  applySocialEventEffects,
   promoteEmployee,
   assignLawyerToLawsuit,
   resolveLawsuit,
