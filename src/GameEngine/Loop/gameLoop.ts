@@ -1,13 +1,16 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useAppDispatch, useAppSelector } from '@/Core/Hooks/useRedux';
-import { tickHour, setSpeed, setUrgentAlert, endDay } from '@/Core/Redux/slices/gameSlice';
+import { tickHour, setSpeed, setUrgentAlert, addNotification, dailyPayrollTick } from '@/Core/Redux/slices/gameSlice';
+import { clearEmployeesAtEndOfDay } from '@/Core/Redux/slices/employeeSlice';
 import { processHourlyEconomy } from '@/GameEngine/Economy/financialEngine';
 import { processHourlyNPCs } from '@/GameEngine/NPC/npcEngine';
 import { processHourlyDelegation } from '@/GameEngine/Delegation/delegationEngine';
 import { checkProceduralDialogues } from '@/GameEngine/Dialogue/proceduralDialogue';
-import { GameStorage } from '@/GameEngine/GameStorage';
+import { checkOfficeChaoticEvents } from '@/GameEngine/OfficeEvents/officeEventsEngine';
+import { processHourlySocial, checkSocialEvents } from '@/GameEngine/Social/socialEngine';
 import { store } from '@/Core/Redux/store';
-import type { UrgentAlert, DayRecapData } from '@/Shared/Types';
+import type { UrgentAlert } from '@/Shared/Types';
+import { soundEngine } from '@/GameEngine/Audio/soundEngine';
 
 export const useGameLoop = () => {
   const dispatch = useAppDispatch();
@@ -15,9 +18,10 @@ export const useGameLoop = () => {
   const hour = useAppSelector((state) => state.game.time.hour);
   const workshift = useAppSelector((state) => state.game.workshift);
   const activeUrgentAlert = useAppSelector((state) => state.game.activeUrgentAlert);
+  const activeOfficeEvent = useAppSelector((state) => state.game.activeOfficeEvent);
   const intervalRef = useRef<number | null>(null);
 
-  const checkUrgentAlerts = () => {
+  const checkUrgentAlerts = useCallback(() => {
     const currentState = store.getState();
     const { finance, company, employee, game } = currentState;
 
@@ -36,6 +40,7 @@ export const useGameLoop = () => {
       };
       dispatch(setUrgentAlert(alert));
       dispatch(setSpeed(0));
+      soundEngine.play('panic_siren');
       return;
     }
 
@@ -54,6 +59,7 @@ export const useGameLoop = () => {
       };
       dispatch(setUrgentAlert(alert));
       dispatch(setSpeed(0));
+      soundEngine.play('panic_siren');
       return;
     }
 
@@ -74,6 +80,7 @@ export const useGameLoop = () => {
       };
       dispatch(setUrgentAlert(alert));
       dispatch(setSpeed(0));
+      soundEngine.play('panic_siren');
       return;
     }
 
@@ -93,10 +100,11 @@ export const useGameLoop = () => {
         };
         dispatch(setUrgentAlert(alert));
         dispatch(setSpeed(0));
+        soundEngine.play('panic_siren');
         return;
       }
     }
-  };
+  }, [dispatch]);
 
   useEffect(() => {
     if (intervalRef.current) {
@@ -104,18 +112,25 @@ export const useGameLoop = () => {
       intervalRef.current = null;
     }
 
-    if (speed === 0 || activeUrgentAlert) return;
+    if (speed === 0 || activeUrgentAlert || activeOfficeEvent) return;
 
     const delay = speed === 1 ? 2500 : speed === 2 ? 1200 : 500;
 
     intervalRef.current = window.setInterval(() => {
       const currentState = store.getState();
+      if (currentState.game.time.hour >= currentState.game.workshift.endHour) {
+        dispatch(setSpeed(0));
+        return;
+      }
 
       processHourlyEconomy(dispatch, currentState);
       processHourlyDelegation(dispatch, currentState);
       processHourlyNPCs(dispatch, currentState);
+      processHourlySocial(dispatch, currentState);
       checkUrgentAlerts();
       checkProceduralDialogues(dispatch, currentState);
+      checkOfficeChaoticEvents(dispatch, currentState);
+      checkSocialEvents(dispatch, currentState);
       dispatch(tickHour());
     }, delay);
 
@@ -124,49 +139,25 @@ export const useGameLoop = () => {
         clearInterval(intervalRef.current);
       }
     };
-  }, [speed, activeUrgentAlert, dispatch]);
+  }, [speed, activeUrgentAlert, activeOfficeEvent, dispatch, checkUrgentAlerts]);
 
-  // Salto Noturno e Fechamento Diário ao término do expediente
+  // Trava o relógio pontualmente às 18h e desocupa postos de trabalho (colaboradores vão embora)
   useEffect(() => {
     if (hour >= workshift.endHour) {
       const state = store.getState();
       if (state.game.dayPhase === 'working') {
-        const grossRevenue = state.finance.todayRevenue;
-        const operatingExpenses = state.finance.todayExpenses;
-        const netProfit = grossRevenue - operatingExpenses;
-        const totalSold = state.company.products.reduce((acc, p) => acc + p.soldTotal, 0);
-        const totalMorale =
-          state.employee.employees.length > 0
-            ? Math.round(
-                state.employee.employees.reduce((acc, e) => acc + e.morale, 0) /
-                  state.employee.employees.length
-              )
-            : 0;
-        const incidents = state.employee.employees.filter((e) => e.status === 'incident').length;
-
-        const recapData: DayRecapData = {
-          day: state.game.time.day,
-          month: state.game.time.month,
-          grossRevenue,
-          operatingExpenses,
-          netProfit,
-          unitsSold: totalSold,
-          incidentsCount: incidents,
-          moraleAverage: totalMorale,
-          notableEvent:
-            netProfit >= 0
-              ? 'Expediente concluído com sucesso e lucro operacional!'
-              : 'Fim do expediente. Despesas superaram receitas hoje.',
-        };
-
-        GameStorage.save({
-          game: state.game,
-          company: state.company,
-          finance: state.finance,
-          employees: state.employee,
-        });
-
-        dispatch(endDay(recapData));
+        dispatch(setSpeed(0));
+        dispatch(dailyPayrollTick());
+        dispatch(clearEmployeesAtEndOfDay());
+        soundEngine.play('sirene_18h');
+        dispatch(
+          addNotification({
+            time: { day: state.game.time.day, hour: state.game.workshift.endHour },
+            title: 'Fim do Horário de Trabalho (18:00)',
+            message: 'O expediente encerrou e a equipe foi para casa. Clique em "⏹ Encerrar Expediente" no painel para consolidar o caixa e ver o resumo do dia.',
+            type: 'info',
+          })
+        );
       }
     }
   }, [hour, workshift.endHour, dispatch]);

@@ -1,23 +1,21 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useAppDispatch } from '@/Core/Hooks/useRedux';
 import { setScreenMode, loadGameState } from '@/Core/Redux/slices/gameSlice';
 import { loadCompanyState } from '@/Core/Redux/slices/companySlice';
 import { loadFinanceState } from '@/Core/Redux/slices/financeSlice';
 import { loadEmployeeState } from '@/Core/Redux/slices/employeeSlice';
+import { loadMarketState } from '@/Core/Redux/slices/marketSlice';
 import { GameStorage } from '@/GameEngine/GameStorage';
 import type { GameState } from '@/Core/Redux/slices/gameSlice';
 import type { CompanyState } from '@/Core/Redux/slices/companySlice';
 import type { FinanceState } from '@/Core/Redux/slices/financeSlice';
 import type { EmployeeState } from '@/Core/Redux/slices/employeeSlice';
+import type { MarketState } from '@/Shared/Types';
 
 export const useMainMenu = () => {
   const dispatch = useAppDispatch();
-  const [hasSaveGame, setHasSaveGame] = useState<boolean>(false);
+  const [hasSaveGame, setHasSaveGame] = useState<boolean>(() => GameStorage.hasSave());
   const [isManualOpen, setIsManualOpen] = useState<boolean>(false);
-
-  useEffect(() => {
-    setHasSaveGame(GameStorage.hasSave());
-  }, []);
 
   const handleNewGame = () => {
     dispatch(setScreenMode('new_game_wizard'));
@@ -38,6 +36,9 @@ export const useMainMenu = () => {
       }
       if (saved.employees) {
         dispatch(loadEmployeeState(saved.employees as EmployeeState));
+      }
+      if (saved.market) {
+        dispatch(loadMarketState(saved.market as MarketState));
       }
     }
   };

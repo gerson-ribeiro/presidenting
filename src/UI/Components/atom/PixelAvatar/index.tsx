@@ -63,13 +63,17 @@ export const PixelAvatar: React.FC<PixelAvatarProps> = ({
   const effectiveMood = mood || customization?.mood || (morale >= 65 ? 'happy' : morale < 35 ? 'stressed' : 'normal');
 
   if (customization) {
-    skin = SKIN_TONES[customization.skinToneIndex % SKIN_TONES.length].color;
-    hair = HAIR_COLORS[customization.hairColorIndex % HAIR_COLORS.length].color;
-    suit = SUIT_COLORS[customization.suitColorIndex % SUIT_COLORS.length].color;
-    tie = TIE_COLORS[customization.tieColorIndex % TIE_COLORS.length].color;
-    hairStyle = customization.hairStyle;
-    facialHair = customization.facialHair;
-    glassesType = customization.glasses;
+    const skinIdx = Math.abs(customization.skinToneIndex ?? 0) % SKIN_TONES.length;
+    const hairIdx = Math.abs(customization.hairColorIndex ?? 0) % HAIR_COLORS.length;
+    const suitIdx = Math.abs(customization.suitColorIndex ?? 0) % SUIT_COLORS.length;
+    const tieIdx = Math.abs(customization.tieColorIndex ?? 0) % TIE_COLORS.length;
+    skin = SKIN_TONES[skinIdx].color;
+    hair = HAIR_COLORS[hairIdx].color;
+    suit = SUIT_COLORS[suitIdx].color;
+    tie = TIE_COLORS[tieIdx].color;
+    hairStyle = customization.hairStyle || 'short';
+    facialHair = customization.facialHair || 'none';
+    glassesType = customization.glasses || 'none';
   } else {
     const safeSeed = Math.abs(seed ?? 1) || 1;
     skin = SKIN_TONES[safeSeed % SKIN_TONES.length].color;

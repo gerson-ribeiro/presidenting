@@ -184,8 +184,8 @@ describe('Fluxo 12: Gestão, Interação com Funcionários e Pagamento Diário d
 
       expect(screen.getByText('Luciana Rocha')).toBeInTheDocument();
       expect(screen.getByText(/Desenvolvendo melhorias no processo produtivo/i)).toBeInTheDocument();
-      expect(screen.getByText('R$ 100,00/dia')).toBeInTheDocument();
-      expect(screen.getByText('R$ 2.200,00/mês')).toBeInTheDocument();
+      expect(screen.getByText(/100,00\/dia/)).toBeInTheDocument();
+      expect(screen.getByText(/2\.200,00\/mês/)).toBeInTheDocument();
       expect(screen.getByText('60/100')).toBeInTheDocument(); // Moral
       expect(screen.getAllByText('70/100')).toHaveLength(2); // Energia e Competência
     });
@@ -262,8 +262,8 @@ describe('Fluxo 12: Gestão, Interação com Funcionários e Pagamento Diário d
       fireEvent.click(screen.getByText('Vendas'));
       expect(handleTransfer).toHaveBeenCalledWith('emp-10', 'Vendas');
 
-      fireEvent.click(screen.getByText('Conceder Promoção de Cargo'));
-      expect(handlePromote).toHaveBeenCalledWith('emp-10');
+      fireEvent.click(screen.getByText(/Promover para/i));
+      expect(handlePromote).toHaveBeenCalledWith('emp-10', expect.any(String), expect.any(Number));
 
       fireEvent.click(screen.getByText(/Demitir Sem Justa Causa/i));
       expect(handleFire).toHaveBeenCalledWith(

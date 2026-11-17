@@ -27,6 +27,8 @@ import {
   UserCheck,
   Briefcase,
   Layers,
+  Stethoscope,
+  Clock,
 } from 'lucide-react';
 
 import { COMFORT_UPGRADES } from '@/Shared/Constants/officeCatalog';
@@ -34,6 +36,7 @@ import { COMFORT_UPGRADES } from '@/Shared/Constants/officeCatalog';
 export interface OfficeSimulationViewProps {
   company: CompanyState;
   employees: Employee[];
+  currentHour?: number;
   onSelectEmployee: (employee: Employee) => void;
   onBuyWorkstation?: () => void;
   onRepairWorkstation?: (workstationId: string) => void;
@@ -43,6 +46,7 @@ export interface OfficeSimulationViewProps {
 export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
   company,
   employees,
+  currentHour,
   onSelectEmployee,
   onBuyWorkstation,
   onRepairWorkstation,
@@ -200,7 +204,7 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
 
           <div className="p-4 flex flex-col items-center justify-center flex-1 bg-gradient-to-b from-amber-950/20 to-slate-950/60 border-t border-amber-900/40">
             {/* President Desk Visual */}
-            <div className="w-full max-w-[200px] bg-amber-950 border-2 border-amber-600 p-3 flex flex-col items-center relative shadow-lg">
+            <div className="w-full max-w-[240px] bg-amber-950 border-2 border-amber-600 p-3 flex flex-col items-center relative shadow-lg">
               <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-yellow-500 text-black font-pixel text-[8px] px-2 py-0.5 border border-black uppercase font-bold">
                 PRESIDENTE
               </div>
@@ -215,7 +219,7 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
               </div>
 
               <div className="w-full bg-slate-900 border border-amber-700/60 p-1.5 text-center mt-1">
-                <span className="font-pixel text-[9px] text-amber-300 block truncate">
+                <span className="font-screen font-bold text-xs text-amber-300 block truncate" title={company.president?.name}>
                   {company.president?.name || 'Presidente Executivo'}
                 </span>
                 <span className="font-screen text-[8px] text-slate-400">
@@ -273,6 +277,7 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
 
               if (assignedEmp) {
                 if (assignedEmp.status === 'not_arrived') {
+                  const isPastEndHour = (currentHour ?? 0) >= 18;
                   return (
                     <DeskCard
                       key={desk.id}
@@ -281,11 +286,13 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
                       onClick={() => onSelectEmployee(assignedEmp)}
                       className="border-slate-700 bg-slate-900/60 hover:border-slate-500"
                     >
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="font-pixel text-[9px] text-slate-400 truncate max-w-[110px]">
+                      <div className="flex items-center justify-between gap-1.5 mb-2">
+                        <span className="font-pixel text-[9px] text-slate-400 shrink-0">
                           {desk.name}
                         </span>
-                        <PixelBadge bg="#475569">NÃO CHEGOU</PixelBadge>
+                        <PixelBadge bg={isPastEndHour ? '#334155' : '#475569'}>
+                          {isPastEndHour ? 'JÁ SAIU 🏠' : 'NÃO CHEGOU'}
+                        </PixelBadge>
                       </div>
 
                       <div className="flex items-center gap-2.5 my-1 opacity-70">
@@ -294,23 +301,111 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
                           <span className="font-screen text-[7px] text-slate-500">Standby</span>
                         </div>
                         <div className="flex-1 min-w-0">
-                          <span className="font-pixel text-[10px] text-slate-300 block truncate">
+                          <span className="font-screen font-bold text-xs text-slate-300 block truncate" title={assignedEmp.name}>
                             {assignedEmp.name}
                           </span>
-                          <span className="font-screen text-[9px] text-slate-500 block mt-0.5">
-                            Fora do expediente (PC Desligado)
+                          <span className="font-screen text-[9px] text-slate-400 block mt-0.5">
+                            {isPastEndHour ? 'Expediente encerrado (Foi para casa)' : 'Fora do expediente (PC Desligado)'}
                           </span>
-                          <span className="font-pixel text-[8px] text-slate-600 block mt-0.5">
+                          <span className="font-screen text-[8px] text-slate-500 block mt-0.5 uppercase">
                             {getRoleTitle(assignedEmp.role)}
                           </span>
                         </div>
                       </div>
 
-                      <div className="mt-2 pt-1 border-t border-slate-800 flex items-center justify-between font-screen text-[8px] text-slate-500">
-                        <span className="italic truncate max-w-[130px]">
+                      <div className="mt-2 pt-1 border-t border-slate-800 flex items-center justify-between font-screen text-[9px] text-slate-400">
+                        <span className="italic truncate flex-1 pr-1 text-slate-400" title={assignedEmp.currentThought}>
                           &ldquo;{assignedEmp.currentThought}&rdquo;
                         </span>
-                        <span className="text-[10px]">💤</span>
+                        <span className="text-[10px] shrink-0">{isPastEndHour ? '🏠' : '💤'}</span>
+                      </div>
+                    </DeskCard>
+                  );
+                }
+
+                if (assignedEmp.status === 'absent') {
+                  return (
+                    <DeskCard
+                      key={desk.id}
+                      $isOccupied={false}
+                      $isBroken={false}
+                      onClick={() => onSelectEmployee(assignedEmp)}
+                      className="border-rose-800/80 bg-rose-950/30 hover:border-rose-600"
+                    >
+                      <EmoteBubble title="Atestado Médico">🤒</EmoteBubble>
+                      <div className="flex items-center justify-between gap-1.5 mb-2">
+                        <span className="font-pixel text-[9px] text-rose-300 shrink-0">
+                          {desk.name}
+                        </span>
+                        <PixelBadge bg="#be123c">ATESTADO 🩺</PixelBadge>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 my-1">
+                        <div className="w-10 h-10 bg-slate-950 border border-rose-800/80 flex items-center justify-center text-rose-400 shrink-0">
+                          <Stethoscope size={20} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <span className="font-screen font-bold text-xs text-rose-200 block truncate" title={assignedEmp.name}>
+                            {assignedEmp.name}
+                          </span>
+                          <span className="font-screen text-[9px] text-rose-400 block">
+                            🩺 Faltou (Atestado Médico)
+                          </span>
+                          <span className="font-screen text-[8px] text-slate-400 block mt-0.5 uppercase">
+                            {getRoleTitle(assignedEmp.role)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="mt-2 pt-1 border-t border-rose-900/60 flex items-center justify-between font-screen text-[9px] text-rose-300">
+                        <span className="italic truncate flex-1 pr-1 text-rose-300" title={assignedEmp.currentThought}>
+                          &ldquo;{assignedEmp.currentThought}&rdquo;
+                        </span>
+                        <span className="text-[10px] shrink-0">🩺</span>
+                      </div>
+                    </DeskCard>
+                  );
+                }
+
+                if (assignedEmp.status === 'late') {
+                  return (
+                    <DeskCard
+                      key={desk.id}
+                      $isOccupied={false}
+                      $isBroken={false}
+                      onClick={() => onSelectEmployee(assignedEmp)}
+                      className="border-amber-700/80 bg-amber-950/30 hover:border-amber-500"
+                    >
+                      <EmoteBubble title="Atrasado(a)">⏰</EmoteBubble>
+                      <div className="flex items-center justify-between gap-1.5 mb-2">
+                        <span className="font-pixel text-[9px] text-amber-300 shrink-0">
+                          {desk.name}
+                        </span>
+                        <PixelBadge bg="#b45309">ATRASADO ⏰</PixelBadge>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 my-1">
+                        <div className="w-10 h-10 bg-slate-950 border border-amber-800/80 flex items-center justify-center text-amber-400 shrink-0">
+                          <Clock size={20} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <span className="font-screen font-bold text-xs text-amber-200 block truncate" title={assignedEmp.name}>
+                            {assignedEmp.name}
+                          </span>
+                          <span className="font-screen text-[9px] text-amber-400 block">
+                            ⏰ Atrasado no Trânsito / Chegada Tardia
+                          </span>
+                          <span className="font-screen text-[8px] text-slate-400 block mt-0.5 uppercase">
+                            {getRoleTitle(assignedEmp.role)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="mt-2 pt-1 border-t border-amber-900/60 flex items-center justify-between font-screen text-[9px] text-amber-300">
+                        <span className="italic truncate flex-1 pr-1 text-amber-300" title={assignedEmp.currentThought}>
+                          &ldquo;{assignedEmp.currentThought}&rdquo;
+                        </span>
+                        <span className="text-[10px] shrink-0">⏳</span>
                       </div>
                     </DeskCard>
                   );
@@ -326,8 +421,8 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
                       className="border-amber-700/60 bg-amber-950/20"
                     >
                       <EmoteBubble title="Na Copa">☕</EmoteBubble>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="font-pixel text-[9px] text-amber-300 truncate max-w-[110px]">
+                      <div className="flex items-center justify-between gap-1.5 mb-2">
+                        <span className="font-pixel text-[9px] text-amber-300 shrink-0">
                           {desk.name}
                         </span>
                         <PixelBadge bg="#d97706">NA COPA</PixelBadge>
@@ -338,7 +433,7 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
                           <Coffee size={20} />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <span className="font-pixel text-[10px] text-white block truncate">
+                          <span className="font-screen font-bold text-xs text-white block truncate" title={assignedEmp.name}>
                             {assignedEmp.name}
                           </span>
                           <span className="font-screen text-[9px] text-amber-400 block">
@@ -347,8 +442,8 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="mt-2 pt-1 border-t border-slate-700/60 flex items-center justify-between font-screen text-[8px] text-slate-400">
-                        <span className="italic truncate max-w-[130px]">
+                      <div className="mt-2 pt-1 border-t border-slate-700/60 flex items-center justify-between font-screen text-[9px] text-slate-300">
+                        <span className="italic truncate flex-1 pr-1 text-slate-300" title={assignedEmp.currentThought}>
                           &ldquo;{assignedEmp.currentThought}&rdquo;
                         </span>
                         <UserCheck size={10} className="text-amber-400 shrink-0" />
@@ -367,8 +462,8 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
                       className="border-teal-700/60 bg-teal-950/20"
                     >
                       <EmoteBubble title="No Banheiro">🚽</EmoteBubble>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="font-pixel text-[9px] text-teal-300 truncate max-w-[110px]">
+                      <div className="flex items-center justify-between gap-1.5 mb-2">
+                        <span className="font-pixel text-[9px] text-teal-300 shrink-0">
                           {desk.name}
                         </span>
                         <PixelBadge bg="#0d9488">NO BANHEIRO</PixelBadge>
@@ -379,7 +474,7 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
                           <Layers size={20} />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <span className="font-pixel text-[10px] text-white block truncate">
+                          <span className="font-screen font-bold text-xs text-white block truncate" title={assignedEmp.name}>
                             {assignedEmp.name}
                           </span>
                           <span className="font-screen text-[9px] text-teal-400 block">
@@ -388,8 +483,8 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="mt-2 pt-1 border-t border-slate-700/60 flex items-center justify-between font-screen text-[8px] text-slate-400">
-                        <span className="italic truncate max-w-[130px]">
+                      <div className="mt-2 pt-1 border-t border-slate-700/60 flex items-center justify-between font-screen text-[9px] text-slate-300">
+                        <span className="italic truncate flex-1 pr-1 text-slate-300" title={assignedEmp.currentThought}>
                           &ldquo;{assignedEmp.currentThought}&rdquo;
                         </span>
                         <UserCheck size={10} className="text-teal-400 shrink-0" />
@@ -412,11 +507,11 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
                       {getEmote(assignedEmp)}
                     </EmoteBubble>
 
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-pixel text-[9px] text-sky-400 truncate max-w-[110px]">
+                    <div className="flex items-center justify-between gap-1.5 mb-2">
+                      <span className="font-pixel text-[9px] text-sky-400 shrink-0">
                         {desk.name}
                       </span>
-                      <PixelBadge bg={isArriving ? '#0284c7' : '#1e3a8a'}>
+                      <PixelBadge bg={isArriving ? '#0284c7' : '#1e3a8a'} className="text-[8px] truncate">
                         {isArriving ? 'CHEGANDO' : getRoleTitle(assignedEmp.role)}
                       </PixelBadge>
                     </div>
@@ -428,7 +523,7 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
                         mood={getAvatarMood(assignedEmp)}
                       />
                       <div className="flex-1 min-w-0">
-                        <span className="font-pixel text-[10px] text-white block truncate">
+                        <span className="font-screen font-bold text-xs text-white block truncate" title={assignedEmp.name}>
                           {assignedEmp.name}
                         </span>
                         <div className="flex items-center gap-1 font-screen text-[9px] text-emerald-400 mt-0.5">
@@ -455,8 +550,8 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="mt-2 pt-1 border-t border-slate-700/60 flex items-center justify-between font-screen text-[8px] text-slate-400">
-                      <span className="italic truncate max-w-[130px]">
+                    <div className="mt-2 pt-1 border-t border-slate-700/60 flex items-center justify-between font-screen text-[9px] text-slate-300">
+                      <span className="italic truncate flex-1 pr-1 text-slate-300" title={assignedEmp.currentThought}>
                         &ldquo;{assignedEmp.currentThought}&rdquo;
                       </span>
                       <UserCheck size={10} className="text-emerald-400 shrink-0" />
@@ -486,6 +581,18 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
                 </DeskCard>
               );
             })}
+
+            {canAddDesk && onBuyWorkstation && (
+              <div
+                onClick={onBuyWorkstation}
+                className="border-2 border-dashed border-sky-500/70 bg-sky-950/40 hover:bg-sky-900/60 hover:border-sky-400 p-4 rounded flex flex-col items-center justify-center text-center cursor-pointer transition-all min-h-[140px]"
+                title="Alugar nova estação de trabalho (R$ 800)"
+              >
+                <PlusCircle size={26} className="text-sky-400 mb-1.5" />
+                <span className="font-pixel text-[9px] text-sky-200">[➕ Alugar Estação]</span>
+                <span className="font-screen text-[8px] text-slate-300 mt-1">R$ 800 (mesa + PC)</span>
+              </div>
+            )}
           </DeskGrid>
         </RoomCard>
 
@@ -512,6 +619,17 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
                   </span>
                 </div>
               </div>
+
+              {onOpenRenovations && (
+                <div
+                  onClick={onOpenRenovations}
+                  className="p-2 border border-dashed border-amber-600/70 bg-amber-950/30 hover:bg-amber-900/50 hover:border-amber-400 flex items-center justify-center gap-2 cursor-pointer transition-all rounded"
+                  title="Instalar benfeitorias de conforto e melhorias no escritório"
+                >
+                  <span className="text-sm">✨</span>
+                  <span className="font-pixel text-[9px] text-amber-300">[➕ Instalar Melhoria]</span>
+                </div>
+              )}
 
               {coffeeEmployees.length === 0 ? (
                 <div className="py-2 text-center font-screen text-[9px] text-slate-500 italic">
@@ -579,6 +697,39 @@ export const OfficeSimulationView: React.FC<OfficeSimulationViewProps> = ({
           </RoomCard>
         </div>
       </RoomsGrid>
+
+      {/* Opção In-Canvas de Expansão de Sala / Novo Anexo */}
+      {onOpenRenovations && (
+        <div
+          onClick={onOpenRenovations}
+          className="mt-4 p-3.5 border-2 border-dashed border-amber-600/70 bg-amber-950/20 hover:bg-amber-900/40 hover:border-amber-400 flex flex-col sm:flex-row items-center justify-between gap-3 cursor-pointer rounded transition-all shadow-md"
+          title="Alugar nova sala, anexo corporativo ou mudar de sede"
+        >
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-amber-900/60 border border-amber-600 text-amber-300">
+              <Building size={20} />
+            </div>
+            <div>
+              <span className="font-pixel text-[10px] text-amber-200 block">
+                [➕ Alugar Nova Sala / Anexo de Descontração]
+              </span>
+              <span className="font-screen text-xs text-slate-300">
+                Adicione novas salas de reunião, espaço lounge, estúdios ou amplie a planta do imóvel.
+              </span>
+            </div>
+          </div>
+          <PixelButton
+            variant="gold"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenRenovations();
+            }}
+          >
+            🏗️ Expandir Imóvel
+          </PixelButton>
+        </div>
+      )}
     </FloorplanContainer>
   );
 };

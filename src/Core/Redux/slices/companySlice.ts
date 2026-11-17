@@ -11,7 +11,22 @@ import type {
   PresidentCustomization,
   OfficePhysicalUnit,
   CleaningServiceType,
+  ITSupportServiceType,
+  Quest,
+  PresidentSkillId,
+  PersonalAssetId,
+  MarketingCampaignOption,
+  ActiveMarketingCampaign,
+  PatentTech,
+  SatisfactionSurveyReport,
 } from '@/Shared/Types';
+import {
+  INITIAL_MILESTONE_QUESTS,
+  generateDailyQuestsForRealDate,
+  getTodayRealDateString,
+} from '@/Shared/Constants/questsCatalog';
+import { PATENTS_CATALOG } from '@/Shared/Constants/patentsCatalog';
+import { PRESIDENT_SKILLS_CATALOG } from '@/Shared/Constants/presidentSkillsCatalog';
 
 export interface CompanyState {
   name: string;
@@ -33,6 +48,20 @@ export interface CompanyState {
   cleaningServiceType: CleaningServiceType;
   condoViolationsCount: number;
   physicalUnits: OfficePhysicalUnit[];
+  rawMaterials: number;
+  selectedSupplierId: string;
+  itSupportService: ITSupportServiceType;
+  itSupportOptionId: string;
+  presidentSkillPoints: number;
+  unlockedPresidentSkills: PresidentSkillId[];
+  quests: Quest[];
+  lastDailyQuestRealDate: string;
+  activeMarketingCampaign: ActiveMarketingCampaign | null;
+  marketingDelegatedLeaderId: string | null;
+  patents: PatentTech[];
+  activeResearchId: string | null;
+  totalRoyaltiesEarned: number;
+  lastSatisfactionSurvey: SatisfactionSurveyReport | null;
 }
 
 const defaultOffice: OfficeBuildingOption = {
@@ -99,6 +128,13 @@ const initialWorkstations: Workstation[] = [
     assignedEmployeeId: null,
     isBroken: false,
     qualityLevel: 1,
+    computerType: 'desktop',
+    computerModel: 'PC Econômico Escritório',
+    os: 'Linux',
+    cpu: 'Intel Celeron Dual-Core 2.4GHz',
+    ramGb: 4,
+    storage: 'SSD 120GB',
+    computerCost: 450,
   },
   {
     id: 'desk-2',
@@ -107,6 +143,13 @@ const initialWorkstations: Workstation[] = [
     assignedEmployeeId: null,
     isBroken: false,
     qualityLevel: 1,
+    computerType: 'desktop',
+    computerModel: 'PC Econômico Escritório',
+    os: 'Linux',
+    cpu: 'Intel Celeron Dual-Core 2.4GHz',
+    ramGb: 4,
+    storage: 'SSD 120GB',
+    computerCost: 450,
   },
 ];
 
@@ -117,6 +160,7 @@ const initialDelegations: Record<DepartmentType, DepartmentDelegation> = {
   RH: { department: 'RH', assignedLeaderId: null, activeDirectives: [] },
   Financeiro: { department: 'Financeiro', assignedLeaderId: null, activeDirectives: [] },
   Juridico: { department: 'Juridico', assignedLeaderId: null, activeDirectives: [] },
+  TI: { department: 'TI', assignedLeaderId: null, activeDirectives: [] },
 };
 
 const defaultPresident: PresidentCustomization = {
@@ -129,6 +173,9 @@ const defaultPresident: PresidentCustomization = {
   tieColorIndex: 0,
   glasses: 'none',
   mood: 'normal',
+  personalCash: 500,
+  proLaboreMonthly: 2500,
+  personalAssets: [],
 };
 
 const initialPhysicalUnits: OfficePhysicalUnit[] = [
@@ -164,6 +211,7 @@ const initialState: CompanyState = {
     RH: false,
     Financeiro: false,
     Juridico: false,
+    TI: false,
   },
   delegations: initialDelegations,
   condoFee: defaultOffice.condoFee,
@@ -171,6 +219,20 @@ const initialState: CompanyState = {
   cleaningServiceType: 'none',
   condoViolationsCount: 0,
   physicalUnits: initialPhysicalUnits,
+  rawMaterials: 60,
+  selectedSupplierId: 'supplier-distribuidora',
+  itSupportService: 'none',
+  itSupportOptionId: 'it-bytefix',
+  presidentSkillPoints: 1,
+  unlockedPresidentSkills: [],
+  quests: [...INITIAL_MILESTONE_QUESTS, ...generateDailyQuestsForRealDate(getTodayRealDateString())],
+  lastDailyQuestRealDate: getTodayRealDateString(),
+  activeMarketingCampaign: null,
+  marketingDelegatedLeaderId: null,
+  patents: [...PATENTS_CATALOG],
+  activeResearchId: null,
+  totalRoyaltiesEarned: 0,
+  lastSatisfactionSurvey: null,
 };
 
 export const companySlice = createSlice({
@@ -192,7 +254,12 @@ export const companySlice = createSlice({
       }>
     ) => {
       state.name = action.payload.name;
-      state.president = action.payload.president;
+      state.president = {
+        ...action.payload.president,
+        personalCash: action.payload.president.personalCash ?? 500,
+        proLaboreMonthly: action.payload.president.proLaboreMonthly ?? 2500,
+        personalAssets: action.payload.president.personalAssets ?? [],
+      };
       state.officeBuilding = action.payload.officeBuilding;
       state.currentOfficeMaxDesks = action.payload.officeBuilding.baseDesks;
       state.comfortUpgrades = [];
@@ -201,11 +268,23 @@ export const companySlice = createSlice({
       state.products = action.payload.products;
       state.level = 1;
       state.xp = 0;
+      state.xpToNextLevel = 1000;
+      state.presidentSkillPoints = 1;
+      state.unlockedPresidentSkills = [];
+      state.quests = INITIAL_MILESTONE_QUESTS;
+      state.lastDailyQuestRealDate = getTodayRealDateString();
+      state.activeMarketingCampaign = null;
+      state.marketingDelegatedLeaderId = null;
       state.reputation = action.payload.officeBuilding.prestigeLevel * 25;
       state.condoFee = action.payload.officeBuilding.condoFee ?? 0;
       state.cleanlinessLevel = 100;
       state.cleaningServiceType = 'none';
-      state.condoViolationsCount = 0;
+      state.rawMaterials = 60;
+      state.selectedSupplierId = 'supplier-distribuidora';
+      state.itSupportService = 'none';
+      state.itSupportOptionId = 'it-bytefix';
+      state.departments.TI = false;
+      state.delegations.TI = { department: 'TI', assignedLeaderId: null, activeDirectives: [] };
       state.physicalUnits = [
         {
           id: 'unit-main',
@@ -223,14 +302,30 @@ export const companySlice = createSlice({
       state.president.mood = action.payload;
     },
     addXP: (state, action: PayloadAction<number>) => {
-      state.xp += action.payload;
+      const hasPenthouse = state.president.personalAssets?.includes('asset_cobertura_luxo');
+      const bonusMultiplier = hasPenthouse ? 1.3 : 1.0;
+      state.xp += Math.round(action.payload * bonusMultiplier);
       while (state.xp >= state.xpToNextLevel) {
         state.xp -= state.xpToNextLevel;
         state.level += 1;
         state.xpToNextLevel = Math.round(state.xpToNextLevel * 1.5);
+        state.presidentSkillPoints += 1;
       }
     },
-    buyWorkstation: (state, action: PayloadAction<{ roomName: string; qualityLevel: number }>) => {
+    buyWorkstation: (
+      state,
+      action: PayloadAction<{
+        roomName: string;
+        qualityLevel: number;
+        computerType?: 'desktop' | 'notebook';
+        computerModel?: string;
+        os?: 'Linux' | 'Windows' | 'macOS';
+        cpu?: string;
+        ramGb?: number;
+        storage?: string;
+        computerCost?: number;
+      }>
+    ) => {
       const nextId = `desk-${state.workstations.length + 1}`;
       state.workstations.push({
         id: nextId,
@@ -239,7 +334,39 @@ export const companySlice = createSlice({
         assignedEmployeeId: null,
         isBroken: false,
         qualityLevel: action.payload.qualityLevel,
+        computerType: action.payload.computerType ?? 'desktop',
+        computerModel: action.payload.computerModel ?? 'PC Econômico Escritório',
+        os: action.payload.os ?? 'Linux',
+        cpu: action.payload.cpu ?? 'Intel Celeron Dual-Core 2.4GHz',
+        ramGb: action.payload.ramGb ?? 4,
+        storage: action.payload.storage ?? 'SSD 120GB',
+        computerCost: action.payload.computerCost ?? 450,
       });
+    },
+    upgradeWorkstationComputer: (
+      state,
+      action: PayloadAction<{
+        workstationId: string;
+        computerType?: 'desktop' | 'notebook';
+        computerModel: string;
+        os: 'Linux' | 'Windows' | 'macOS';
+        cpu: string;
+        ramGb: number;
+        storage: string;
+        computerCost: number;
+      }>
+    ) => {
+      const desk = state.workstations.find((w) => w.id === action.payload.workstationId);
+      if (desk) {
+        desk.computerType = action.payload.computerType ?? 'desktop';
+        desk.computerModel = action.payload.computerModel;
+        desk.os = action.payload.os;
+        desk.cpu = action.payload.cpu;
+        desk.ramGb = action.payload.ramGb;
+        desk.storage = action.payload.storage;
+        desk.computerCost = action.payload.computerCost;
+        desk.isBroken = false;
+      }
     },
     repairWorkstation: (state, action: PayloadAction<string>) => {
       const desk = state.workstations.find((w) => w.id === action.payload);
@@ -252,6 +379,18 @@ export const companySlice = createSlice({
       if (desk) {
         desk.isBroken = true;
       }
+    },
+    breakRandomWorkstation: (state) => {
+      const unbroken = state.workstations.filter((w) => !w.isBroken);
+      if (unbroken.length > 0) {
+        const randomIndex = Math.floor(Math.random() * unbroken.length);
+        unbroken[randomIndex].isBroken = true;
+      }
+    },
+    repairAllWorkstations: (state) => {
+      state.workstations.forEach((w) => {
+        w.isBroken = false;
+      });
     },
     assignWorkstation: (state, action: PayloadAction<{ workstationId: string; employeeId: string | null }>) => {
       const desk = state.workstations.find((w) => w.id === action.payload.workstationId);
@@ -369,11 +508,230 @@ export const companySlice = createSlice({
         },
       ];
     },
+    buyRawMaterials: (state, action: PayloadAction<{ units: number }>) => {
+      state.rawMaterials += action.payload.units;
+    },
+    consumeRawMaterials: (state, action: PayloadAction<{ units: number }>) => {
+      state.rawMaterials = Math.max(0, state.rawMaterials - action.payload.units);
+    },
+    setSelectedSupplier: (state, action: PayloadAction<string>) => {
+      state.selectedSupplierId = action.payload;
+    },
+    setITSupportService: (state, action: PayloadAction<ITSupportServiceType>) => {
+      state.itSupportService = action.payload;
+    },
+    setITSupportOption: (state, action: PayloadAction<string>) => {
+      state.itSupportOptionId = action.payload;
+    },
+    updateProductPrice: (state, action: PayloadAction<{ productId: string; newPrice: number }>) => {
+      const prod = state.products.find((p) => p.id === action.payload.productId);
+      if (prod) {
+        prod.salePrice = Math.max(1, Math.round(action.payload.newPrice * 100) / 100);
+        const quest = state.quests.find((q) => q.id === 'ms_preco_produto');
+        if (quest && !quest.isCompleted) {
+          quest.currentCount = 1;
+          quest.isCompleted = true;
+        }
+      }
+    },
+    addNewProduct: (state, action: PayloadAction<Product>) => {
+      state.products.push(action.payload);
+    },
+    addProduct: (
+      state,
+      action: PayloadAction<Omit<Product, 'soldTotal'> & { soldTotal?: number }>
+    ) => {
+      state.products.push({
+        ...action.payload,
+        soldTotal: action.payload.soldTotal ?? 0,
+      });
+    },
+    produceProductBatch: (
+      state,
+      action: PayloadAction<{ productId: string; batchUnits: number; rawMaterialsCost: number }>
+    ) => {
+      const prod = state.products.find((p) => p.id === action.payload.productId);
+      if (prod && state.rawMaterials >= action.payload.rawMaterialsCost) {
+        state.rawMaterials -= action.payload.rawMaterialsCost;
+        prod.stock += action.payload.batchUnits;
+      }
+    },
+    claimQuestReward: (state, action: PayloadAction<{ questId: string }>) => {
+      const quest = state.quests.find((q) => q.id === action.payload.questId);
+      if (quest && quest.isCompleted && !quest.claimed) {
+        quest.claimed = true;
+        const hasPenthouse = state.president.personalAssets?.includes('asset_cobertura_luxo');
+        const bonusMultiplier = hasPenthouse ? 1.3 : 1.0;
+        state.xp += Math.round(quest.xpReward * bonusMultiplier);
+        while (state.xp >= state.xpToNextLevel) {
+          state.xp -= state.xpToNextLevel;
+          state.level += 1;
+          state.xpToNextLevel = Math.round(state.xpToNextLevel * 1.5);
+          state.presidentSkillPoints += 1;
+        }
+      }
+    },
+    updateQuestProgress: (
+      state,
+      action: PayloadAction<{ questId: string; increment?: number; setCount?: number }>
+    ) => {
+      const quest = state.quests.find((q) => q.id === action.payload.questId);
+      if (quest && !quest.isCompleted) {
+        if (action.payload.increment !== undefined) {
+          quest.currentCount += action.payload.increment;
+        } else if (action.payload.setCount !== undefined) {
+          quest.currentCount = action.payload.setCount;
+        }
+        if (quest.currentCount >= quest.targetCount) {
+          quest.currentCount = quest.targetCount;
+          quest.isCompleted = true;
+        }
+      }
+    },
+    syncDailyRealQuests: (state, action: PayloadAction<{ realDate: string }>) => {
+      if (state.lastDailyQuestRealDate !== action.payload.realDate) {
+        state.lastDailyQuestRealDate = action.payload.realDate;
+        const keptQuests = state.quests.filter((q) => q.type !== 'daily_real');
+        const newDailyQuests = generateDailyQuestsForRealDate(action.payload.realDate);
+        state.quests = [...keptQuests, ...newDailyQuests];
+      }
+    },
+    unlockPresidentSkill: (state, action: PayloadAction<PresidentSkillId>) => {
+      const skill = PRESIDENT_SKILLS_CATALOG.find((s) => s.id === action.payload);
+      const cost = skill?.costPoints ?? 1;
+      if (
+        state.presidentSkillPoints >= cost &&
+        !state.unlockedPresidentSkills.includes(action.payload)
+      ) {
+        state.presidentSkillPoints -= cost;
+        state.unlockedPresidentSkills.push(action.payload);
+      }
+    },
+    setPresidentProLabore: (state, action: PayloadAction<number>) => {
+      state.president.proLaboreMonthly = Math.max(0, action.payload);
+    },
+    creditPresidentPersonalCash: (state, action: PayloadAction<number>) => {
+      state.president.personalCash = (state.president.personalCash || 0) + action.payload;
+    },
+    buyPersonalAsset: (
+      state,
+      action: PayloadAction<{ assetId: PersonalAssetId; price: number; usePjCash?: boolean }>
+    ) => {
+      const currentCash = state.president.personalCash || 0;
+      const currentAssets = state.president.personalAssets || [];
+      const canBuy = action.payload.usePjCash || currentCash >= action.payload.price;
+      if (canBuy && !currentAssets.includes(action.payload.assetId)) {
+        if (!action.payload.usePjCash) {
+          state.president.personalCash = currentCash - action.payload.price;
+        }
+        state.president.personalAssets = [...currentAssets, action.payload.assetId];
+
+        if (action.payload.assetId === 'asset_cadeira_couro') {
+          state.presidentSkillPoints += 1;
+        } else if (action.payload.assetId === 'asset_carro_blindado') {
+          state.reputation = Math.min(100, state.reputation + 25);
+        }
+
+        const quest = state.quests.find((q) => q.id === 'ms_primeiro_luxo');
+        if (quest && !quest.isCompleted) {
+          quest.currentCount = 1;
+          quest.isCompleted = true;
+        }
+      }
+    },
+    launchMarketingCampaign: (
+      state,
+      action: PayloadAction<{ campaign: MarketingCampaignOption; delegatedLeaderId?: string | null }>
+    ) => {
+      state.activeMarketingCampaign = {
+        id: action.payload.campaign.id,
+        name: action.payload.campaign.name,
+        daysRemaining: action.payload.campaign.durationDays,
+        totalDuration: action.payload.campaign.durationDays,
+        salesBoostPercent: action.payload.campaign.salesBoostPercent,
+        delegatedLeaderId: action.payload.delegatedLeaderId || null,
+      };
+      const quest = state.quests.find((q) => q.id === 'ms_campanha_marketing');
+      if (quest && !quest.isCompleted) {
+        quest.currentCount = 1;
+        quest.isCompleted = true;
+      }
+    },
+    delegateMarketing: (state, action: PayloadAction<string | null>) => {
+      state.marketingDelegatedLeaderId = action.payload;
+    },
+    tickMarketingDay: (state) => {
+      if (state.activeMarketingCampaign) {
+        state.activeMarketingCampaign.daysRemaining -= 1;
+        if (state.activeMarketingCampaign.daysRemaining <= 0) {
+          state.activeMarketingCampaign = null;
+        }
+      }
+    },
+    updateReputation: (state, action: PayloadAction<number>) => {
+      state.reputation = Math.max(0, Math.min(100, state.reputation + action.payload));
+    },
     resetCompanyState: () => {
       return initialState;
     },
     loadCompanyState: (_state, action: PayloadAction<CompanyState>) => {
-      return action.payload;
+      return {
+        ...initialState,
+        ...action.payload,
+        president: {
+          ...initialState.president,
+          ...action.payload.president,
+        },
+      };
+    },
+    startPatentResearch: (state, action: PayloadAction<{ patentId: string }>) => {
+      const patent = state.patents.find((p) => p.id === action.payload.patentId);
+      if (patent) {
+        patent.status = 'researching';
+        state.activeResearchId = action.payload.patentId;
+      }
+    },
+    advancePatentResearchDay: (state) => {
+      if (state.activeResearchId) {
+        const patent = state.patents.find((p) => p.id === state.activeResearchId);
+        if (patent) {
+          patent.researchDaysProgress += 1;
+          if (patent.researchDaysProgress >= patent.researchDaysTotal) {
+            patent.status = 'completed';
+            state.activeResearchId = null;
+          }
+        }
+      }
+    },
+    registerPatentINPI: (state, action: PayloadAction<{ patentId: string; day: number }>) => {
+      const patent = state.patents.find((p) => p.id === action.payload.patentId);
+      if (patent) {
+        patent.status = 'registered_inpi';
+        patent.registeredAtDay = action.payload.day;
+        state.reputation = Math.min(100, state.reputation + 15);
+      }
+    },
+    addPatentRoyaltiesEarned: (state, action: PayloadAction<number>) => {
+      state.totalRoyaltiesEarned += action.payload;
+    },
+    setSatisfactionSurvey: (state, action: PayloadAction<SatisfactionSurveyReport>) => {
+      state.lastSatisfactionSurvey = action.payload;
+    },
+    retaliateSurveyResponse: (state, action: PayloadAction<{ employeeId: string }>) => {
+      if (state.lastSatisfactionSurvey) {
+        const resp = state.lastSatisfactionSurvey.responses.find((r) => r.employeeId === action.payload.employeeId);
+        if (resp) {
+          resp.isRetaliated = true;
+        }
+      }
+    },
+    punishSurveyResponse: (state, action: PayloadAction<{ employeeId: string }>) => {
+      if (state.lastSatisfactionSurvey) {
+        const resp = state.lastSatisfactionSurvey.responses.find((r) => r.employeeId === action.payload.employeeId);
+        if (resp) {
+          resp.isPunished = true;
+        }
+      }
     },
   },
 });
@@ -384,8 +742,11 @@ export const {
   updatePresidentMood,
   addXP,
   buyWorkstation,
+  upgradeWorkstationComputer,
   repairWorkstation,
   breakWorkstation,
+  breakRandomWorkstation,
+  repairAllWorkstations,
   assignWorkstation,
   produceStock,
   recordSale,
@@ -400,8 +761,35 @@ export const {
   recordCondoViolation,
   installComfortUpgrade,
   relocateOffice,
+  updateReputation,
   resetCompanyState,
   loadCompanyState,
+  buyRawMaterials,
+  consumeRawMaterials,
+  setSelectedSupplier,
+  setITSupportService,
+  setITSupportOption,
+  updateProductPrice,
+  addNewProduct,
+  addProduct,
+  produceProductBatch,
+  claimQuestReward,
+  updateQuestProgress,
+  syncDailyRealQuests,
+  unlockPresidentSkill,
+  setPresidentProLabore,
+  creditPresidentPersonalCash,
+  buyPersonalAsset,
+  launchMarketingCampaign,
+  delegateMarketing,
+  tickMarketingDay,
+  startPatentResearch,
+  advancePatentResearchDay,
+  registerPatentINPI,
+  addPatentRoyaltiesEarned,
+  setSatisfactionSurvey,
+  retaliateSurveyResponse,
+  punishSurveyResponse,
 } = companySlice.actions;
 
 export default companySlice.reducer;

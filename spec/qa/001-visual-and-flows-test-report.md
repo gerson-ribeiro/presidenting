@@ -2,18 +2,18 @@
 **Documento:** `spec/qa/001-visual-and-flows-test-report.md`  
 **Projeto:** Presidenting  
 **Autor:** Senior Staff QA Engineer / SDET  
-**Data:** 17 de Setembro de 2026  
+**Data:** 25 de Setembro de 2026
 
 ---
 
 ## 1. Resumo Executivo
-- **Total de Fluxos Projetados:** 10 fluxos completos de interação e regras de negócio.
-- **Total de Testes Criados:** 26 cenários de teste automatizados (unitários e de integração de componentes/Redux).
+- **Total de Fluxos Validados:** 19 fluxos completos de interação e regras de negócio.
+- **Total de Testes Automatizados:** 114 testes Vitest aprovados em 14 suites, incluindo a regressão de sondagens comerciais no fechamento diário.
 - **Métricas de Cobertura Alvo:**
   - Telas e templates (`MainMenu`, `NewGameWizard`, `CompanyScreen`): 100% dos fluxos de transição.
   - Componentes críticos (`InsufficientDesksModal`, `DayRecapModal`, `OfficeSimulationView`): 100% dos estados observáveis.
   - Módulo de persistência (`GameStorage`): 100% dos métodos e casos de falha.
-- **Determinismo:** 100% determinístico (mocks de storage em memória, relógio controlado, sem dependências de tempo real, seeds ou ordem de execução).
+- **Execução:** aprovada com `npm test` e `npm test -- --maxWorkers=1`; as verificações devem ser executadas sequencialmente para evitar contenção de recursos.
 
 ---
 
@@ -91,6 +91,6 @@
 
 ## 5. Veredito Final
 
-### ✅ SUÍTE APROVADA (100% DOS TESTES PASSANDO)
+### ✅ SUÍTE APROVADA (114/114 TESTES PASSANDO)
 
-A suíte cobre exaustivamente todos os fluxos visuais, interações de Redux e regras de negócio com determinismo estrito e zero flakiness.
+A suíte cobre os fluxos visuais, interações de Redux e regras de negócio validadas até o fluxo 19. O bug de captura de sondagens comerciais no fechamento diário foi coberto por teste de regressão.

@@ -3,9 +3,13 @@ import type {
   DepartmentType,
   Employee,
   EmployeeDailyTask,
+  EmployeeDelegatedRole,
   Lawsuit,
+  LawsuitClaimCategory,
   RelationshipKind,
 } from '@/Shared/Types';
+import { CANDIDATE_TALENT_POOL } from '@/Shared/Constants/candidatePool';
+import { endDay } from '@/Core/Redux/slices/gameSlice';
 
 export interface EmployeeState {
   employees: Employee[];
@@ -20,6 +24,7 @@ const initialEmployees: Employee[] = [
     avatarSeed: 1,
     role: 'auxiliar',
     department: 'Producao',
+    experienceLevel: 'junior',
     salary: 1850.0,
     contractType: 'CLT',
     needsWorkstation: true,
@@ -44,6 +49,7 @@ const initialEmployees: Employee[] = [
     avatarSeed: 2,
     role: 'assistente',
     department: 'Vendas',
+    experienceLevel: 'junior',
     salary: 2200.0,
     contractType: 'CLT',
     needsWorkstation: true,
@@ -64,80 +70,7 @@ const initialEmployees: Employee[] = [
   },
 ];
 
-const initialCandidates: Employee[] = [
-  {
-    id: 'cand-1',
-    name: 'Marcos Vinicius',
-    avatarSeed: 3,
-    role: 'estagiario',
-    department: 'Geral',
-    salary: 1100.0,
-    contractType: 'CLT',
-    needsWorkstation: true,
-    workstationId: null,
-    morale: 95,
-    energy: 100,
-    productivity: 50,
-    skills: {
-      competence: 45,
-      loyalty: 90,
-      drama: 15,
-      initiative: 30,
-    },
-    status: 'working',
-    currentThought: 'Empolgado para aprender sobre o mercado!',
-    hiredAtDay: 0,
-    relationshipIds: {},
-  },
-  {
-    id: 'cand-2',
-    name: 'Camila Fernandes',
-    avatarSeed: 4,
-    role: 'analista',
-    department: 'Financeiro',
-    salary: 3800.0,
-    contractType: 'CLT',
-    needsWorkstation: true,
-    workstationId: null,
-    morale: 75,
-    energy: 85,
-    productivity: 88,
-    skills: {
-      competence: 85,
-      loyalty: 70,
-      drama: 45,
-      initiative: 75,
-    },
-    status: 'working',
-    currentThought: 'Procurando uma empresa com boa governança.',
-    hiredAtDay: 0,
-    relationshipIds: {},
-  },
-  {
-    id: 'cand-3',
-    name: 'Eduardo Lima',
-    avatarSeed: 5,
-    role: 'coordenador',
-    department: 'RH',
-    salary: 4500.0,
-    contractType: 'CLT',
-    needsWorkstation: true,
-    workstationId: null,
-    morale: 80,
-    energy: 80,
-    productivity: 82,
-    skills: {
-      competence: 80,
-      loyalty: 75,
-      drama: 50,
-      initiative: 80,
-    },
-    status: 'working',
-    currentThought: 'Pronto para estruturar os processos de pessoas.',
-    hiredAtDay: 0,
-    relationshipIds: {},
-  },
-];
+const initialCandidates: Employee[] = [...CANDIDATE_TALENT_POOL];
 
 const initialState: EmployeeState = {
   employees: initialEmployees,
@@ -160,6 +93,26 @@ const classifyRelationship = (score: number): RelationshipKind => {
   if (score >= 35) return 'amigo';
   if (score <= -35) return 'rival';
   return 'neutro';
+};
+
+export const ensureEmployeeRelationshipMaps = (employees: Employee[]): Employee[] => {
+  const ids = employees.map((emp) => emp.id);
+  return employees.map((emp) => {
+    const nextIds: Record<string, RelationshipKind> = {};
+    const nextScores: Record<string, number> = {};
+
+    for (const otherId of ids) {
+      if (otherId === emp.id) continue;
+      nextIds[otherId] = emp.relationshipIds?.[otherId] ?? 'neutro';
+      nextScores[otherId] = emp.relationshipScores?.[otherId] ?? 0;
+    }
+
+    return {
+      ...emp,
+      relationshipIds: nextIds,
+      relationshipScores: nextScores,
+    };
+  });
 };
 
 const applyEmployeeSocialDeltas = (
@@ -216,6 +169,7 @@ export const employeeSlice = createSlice({
         candidate.hiredAtDay = action.payload.day;
         state.employees.push(candidate);
         state.candidates.splice(idx, 1);
+        state.employees = ensureEmployeeRelationshipMaps(state.employees);
       }
     },
     fireEmployee: (
@@ -224,29 +178,95 @@ export const employeeSlice = createSlice({
         employeeId: string;
         dismissalType: 'justa_causa' | 'sem_justa_causa';
         reason: string;
+        day?: number;
+        forceLawsuit?: boolean;
+        claimCategory?: LawsuitClaimCategory;
       }>
     ) => {
       const idx = state.employees.findIndex((e) => e.id === action.payload.employeeId);
       if (idx !== -1) {
         const emp = state.employees[idx];
-        // Checa probabilidade de processo trabalhista
-        const lawsuitRisk = action.payload.dismissalType === 'justa_causa'
-          ? Math.max(0.3, (100 - emp.morale) / 100)
+        const isJustaCausa = action.payload.dismissalType === 'justa_causa';
+        const lawsuitRisk = action.payload.forceLawsuit
+          ? 1
+          : isJustaCausa
+          ? Math.max(0.35, (100 - emp.morale) / 100)
           : (100 - emp.morale) / 200;
 
-        if (Math.random() < lawsuitRisk) {
+        if (Math.random() < lawsuitRisk || action.payload.forceLawsuit) {
+          let claimCategory: LawsuitClaimCategory = action.payload.claimCategory || 'horas_extras';
+          if (!action.payload.claimCategory) {
+            if (isJustaCausa) {
+              claimCategory = 'reversao_justa_causa';
+            } else if (emp.morale < 35) {
+              claimCategory = 'assedio_moral';
+            } else if (emp.skills?.drama && emp.skills.drama > 55) {
+              claimCategory = 'desvio_funcao';
+            }
+          }
+
+          const multiplier = isJustaCausa ? 8 : (emp.morale < 35 ? 6 : 4);
+
           state.lawsuits.push({
-            id: `lawsuit-${Date.now()}`,
+            id: `lawsuit-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
             employeeId: emp.id,
             employeeName: emp.name,
             dismissalType: action.payload.dismissalType,
+            claimCategory,
             reason: action.payload.reason,
-            claimedAmount: emp.salary * (action.payload.dismissalType === 'justa_causa' ? 8 : 4),
+            claimedAmount: Math.round(emp.salary * multiplier),
             assignedLawyerId: null,
             status: 'pending',
+            filedAtDay: action.payload.day ?? 1,
+            exEmployeeSnapshot: {
+              id: emp.id,
+              name: emp.name,
+              avatarSeed: emp.avatarSeed,
+              salary: emp.salary,
+              role: emp.role,
+              department: emp.department,
+              experienceLevel: emp.experienceLevel,
+              skills: { ...emp.skills },
+            },
           });
         }
 
+        state.employees.splice(idx, 1);
+      }
+    },
+    triggerIndirectTerminationLawsuit: (
+      state,
+      action: PayloadAction<{
+        employeeId: string;
+        reason: string;
+        day: number;
+      }>
+    ) => {
+      const idx = state.employees.findIndex((e) => e.id === action.payload.employeeId);
+      if (idx !== -1) {
+        const emp = state.employees[idx];
+        state.lawsuits.push({
+          id: `lawsuit-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          employeeId: emp.id,
+          employeeName: emp.name,
+          dismissalType: 'pedido_demissao',
+          claimCategory: 'rescisao_indireta',
+          reason: action.payload.reason || 'Rescisão Indireta por Ambiente Tóxico e Sobrecarga Emocional (Burnout)',
+          claimedAmount: Math.round(emp.salary * 8),
+          assignedLawyerId: null,
+          status: 'pending',
+          filedAtDay: action.payload.day,
+          exEmployeeSnapshot: {
+            id: emp.id,
+            name: emp.name,
+            avatarSeed: emp.avatarSeed,
+            salary: emp.salary,
+            role: emp.role,
+            department: emp.department,
+            experienceLevel: emp.experienceLevel,
+            skills: { ...emp.skills },
+          },
+        });
         state.employees.splice(idx, 1);
       }
     },
@@ -267,6 +287,31 @@ export const employeeSlice = createSlice({
       if (emp) {
         emp.morale = Math.max(0, Math.min(100, emp.morale + action.payload.delta));
       }
+    },
+    applyTeamWideEffects: (
+      state,
+      action: PayloadAction<{
+        moraleDelta?: number;
+        energyDelta?: number;
+        productivityDelta?: number;
+        dramaDelta?: number;
+      }>
+    ) => {
+      const { moraleDelta, energyDelta, productivityDelta, dramaDelta } = action.payload;
+      state.employees.forEach((emp) => {
+        if (moraleDelta !== undefined) {
+          emp.morale = Math.max(0, Math.min(100, emp.morale + moraleDelta));
+        }
+        if (energyDelta !== undefined) {
+          emp.energy = Math.max(0, Math.min(100, emp.energy + energyDelta));
+        }
+        if (productivityDelta !== undefined) {
+          emp.productivity = Math.max(0, Math.min(100, emp.productivity + productivityDelta));
+        }
+        if (dramaDelta !== undefined && emp.skills) {
+          emp.skills.drama = Math.max(0, Math.min(100, emp.skills.drama + dramaDelta));
+        }
+      });
     },
     updateEmployeeRelationship: (
       state,
@@ -357,18 +402,52 @@ export const employeeSlice = createSlice({
         emp.currentThought = `Promovido a ${action.payload.newRole}! Muito motivado com o reconhecimento.`;
       }
     },
-    assignLawyerToLawsuit: (state, action: PayloadAction<{ lawsuitId: string; lawyerId: string }>) => {
+    assignLawyerToLawsuit: (
+      state,
+      action: PayloadAction<{
+        lawsuitId: string;
+        lawyerId: string;
+        lawyerType?: 'internal' | 'external' | 'president';
+        lawyerCost?: number;
+      }>
+    ) => {
       const lawsuit = state.lawsuits.find((l) => l.id === action.payload.lawsuitId);
       if (lawsuit) {
         lawsuit.assignedLawyerId = action.payload.lawyerId;
+        lawsuit.lawyerType = action.payload.lawyerType ?? (action.payload.lawyerId === 'external' ? 'external' : 'internal');
+        lawsuit.lawyerCost = action.payload.lawyerCost ?? (action.payload.lawyerId === 'external' ? 1200 : 0);
         lawsuit.status = 'hearing';
+      }
+    },
+    settleLawsuit: (
+      state,
+      action: PayloadAction<{
+        lawsuitId: string;
+        agreedAmount: number;
+        notes?: string;
+      }>
+    ) => {
+      const lawsuit = state.lawsuits.find((l) => l.id === action.payload.lawsuitId);
+      if (lawsuit) {
+        lawsuit.status = 'settled';
+        lawsuit.verdict = {
+          indemnificationPaid: action.payload.agreedAmount,
+          reinstated: false,
+          judgeNotes: action.payload.notes || 'Acordo homologado perante o juiz togado com quitação recíproca das verbas.',
+          verdictType: 'procedente_parcial',
+        };
       }
     },
     resolveLawsuit: (
       state,
       action: PayloadAction<{
         lawsuitId: string;
-        verdict: { indemnificationPaid: number; reinstated: boolean; judgeNotes: string };
+        verdict: {
+          indemnificationPaid: number;
+          reinstated: boolean;
+          judgeNotes: string;
+          verdictType?: 'improcedente' | 'procedente_parcial' | 'procedente_total';
+        };
       }>
     ) => {
       const lawsuit = state.lawsuits.find((l) => l.id === action.payload.lawsuitId);
@@ -377,28 +456,161 @@ export const employeeSlice = createSlice({
         lawsuit.verdict = action.payload.verdict;
       }
     },
+    reinstateEmployee: (
+      state,
+      action: PayloadAction<{ lawsuitId: string }>
+    ) => {
+      const lawsuit = state.lawsuits.find((l) => l.id === action.payload.lawsuitId);
+      if (lawsuit && lawsuit.exEmployeeSnapshot) {
+        const snap = lawsuit.exEmployeeSnapshot;
+        if (!state.employees.some((e) => e.id === snap.id)) {
+          state.employees.push({
+            id: snap.id,
+            name: snap.name,
+            avatarSeed: snap.avatarSeed,
+            role: snap.role,
+            department: snap.department,
+            experienceLevel: snap.experienceLevel,
+            salary: snap.salary,
+            contractType: 'CLT',
+            needsWorkstation: true,
+            workstationId: null, // Volta sem mesa alocada; o jogador precisa providenciar!
+            morale: 45,
+            energy: 85,
+            productivity: 70,
+            skills: { ...snap.skills },
+            status: 'working',
+            currentThought: 'Reintegrado(a) por ordem expressa da Justiça do Trabalho! O patrão vai ter que me aturar.',
+            hiredAtDay: lawsuit.filedAtDay ?? 1,
+            relationshipIds: {},
+            relationshipScores: {},
+          });
+        }
+      }
+    },
     refreshCandidates: (state, action: PayloadAction<Employee[]>) => {
       state.candidates = action.payload;
     },
+    replenishCandidates: (state) => {
+      const hiredIds = new Set(state.employees.map((e) => e.id));
+      const currentCandIds = new Set(state.candidates.map((c) => c.id));
+      const missing = CANDIDATE_TALENT_POOL.filter((c) => !hiredIds.has(c.id) && !currentCandIds.has(c.id));
+      if (missing.length > 0) {
+        state.candidates.push(...missing);
+      } else {
+        const FIRST_NAMES = ['Juliana', 'Marcos', 'Fernanda', 'Rodrigo', 'Beatriz', 'Diego', 'Camila', 'Vinícius', 'Larissa', 'Thiago', 'Aline', 'Felipe'];
+        const LAST_NAMES = ['Nogueira', 'Albuquerque', 'Macedo', 'Guimarães', 'Vasconcelos', 'Fontes', 'Teixeira', 'Cardoso', 'Barros', 'Ribeiro'];
+        const DEPTS: DepartmentType[] = ['Producao', 'Vendas', 'RH', 'Financeiro', 'TI', 'Juridico'];
+        const ROLES: Employee['role'][] = ['auxiliar', 'assistente', 'analista'];
+        const THOUGHTS = [
+          'Buscando estabilidade e novos desafios corporativos.',
+          'Pronto para bater metas e agregar valor à firma.',
+          'Experiência prévia em operações e rotinas administrativas.',
+          'Pontual, dedicado e com foco em resultados.',
+          'Interesse em plano de carreira e aprendizado contínuo.'
+        ];
+
+        for (let i = 0; i < 4; i++) {
+          const fn = FIRST_NAMES[Math.floor(Math.random() * FIRST_NAMES.length)];
+          const ln = LAST_NAMES[Math.floor(Math.random() * LAST_NAMES.length)];
+          const dept = DEPTS[Math.floor(Math.random() * DEPTS.length)];
+          const role = ROLES[Math.floor(Math.random() * ROLES.length)];
+          const salaryBase = role === 'auxiliar' ? 1900 : role === 'assistente' ? 2600 : 3800;
+          const salary = salaryBase + Math.floor(Math.random() * 8) * 50;
+
+          const newCandidate: Employee = {
+            id: `cand-gen-${Date.now()}-${i}-${Math.random().toString(36).substring(2, 6)}`,
+            name: `${fn} ${ln}`,
+            avatarSeed: Math.floor(Math.random() * 900) + 100,
+            role,
+            department: dept,
+            experienceLevel: role === 'auxiliar' ? 'junior' : role === 'assistente' ? 'pleno' : 'senior',
+            salary,
+            contractType: 'CLT',
+            needsWorkstation: true,
+            workstationId: null,
+            morale: Math.floor(Math.random() * 20) + 75,
+            energy: Math.floor(Math.random() * 20) + 80,
+            productivity: Math.floor(Math.random() * 25) + 65,
+            skills: {
+              competence: Math.floor(Math.random() * 30) + 60,
+              loyalty: Math.floor(Math.random() * 30) + 60,
+              drama: Math.floor(Math.random() * 35) + 10,
+              initiative: Math.floor(Math.random() * 40) + 40,
+            },
+            status: 'working',
+            currentThought: THOUGHTS[Math.floor(Math.random() * THOUGHTS.length)],
+            hiredAtDay: 0,
+            relationshipIds: {},
+          };
+          state.candidates.push(newCandidate);
+        }
+      }
+    },
     setInitialEmployees: (state, action: PayloadAction<Employee[]>) => {
-      state.employees = action.payload;
+      state.employees = ensureEmployeeRelationshipMaps(action.payload);
     },
     resetEmployeesForPlanningPhase: (state) => {
       state.employees.forEach((emp) => {
-        if ((emp.skills.loyalty > 80 || emp.skills.initiative > 75) && Math.random() < 0.35) {
-          emp.status = 'coffee';
-          emp.currentThought = 'Cheguei mais cedo hoje para tomar um café e adiantar a pauta.';
-        } else {
-          emp.status = 'not_arrived';
-          emp.currentThought = 'A caminho da empresa...';
-        }
+        emp.status = 'not_arrived';
+        emp.currentThought = 'A caminho da empresa...';
       });
+    },
+    clearEmployeesAtEndOfDay: (state) => {
+      state.employees.forEach((emp) => {
+        emp.status = 'not_arrived';
+        emp.currentThought = 'Expediente encerrado. Até amanhã!';
+      });
+    },
+    updateEmployeeStats: (
+      state,
+      action: PayloadAction<{
+        employeeId: string;
+        moraleDelta?: number;
+        productivityDelta?: number;
+        loyaltyDelta?: number;
+        dramaDelta?: number;
+        competenceDelta?: number;
+      }>
+    ) => {
+      const emp = state.employees.find((e) => e.id === action.payload.employeeId);
+      if (emp) {
+        if (action.payload.moraleDelta !== undefined) {
+          emp.morale = Math.max(0, Math.min(100, emp.morale + action.payload.moraleDelta));
+        }
+        if (action.payload.productivityDelta !== undefined) {
+          emp.productivity = Math.max(0, Math.min(100, emp.productivity + action.payload.productivityDelta));
+        }
+        if (action.payload.loyaltyDelta !== undefined) {
+          emp.skills.loyalty = Math.max(0, Math.min(100, emp.skills.loyalty + action.payload.loyaltyDelta));
+        }
+        if (action.payload.dramaDelta !== undefined) {
+          emp.skills.drama = Math.max(0, Math.min(100, emp.skills.drama + action.payload.dramaDelta));
+        }
+        if (action.payload.competenceDelta !== undefined) {
+          emp.skills.competence = Math.max(0, Math.min(100, emp.skills.competence + action.payload.competenceDelta));
+        }
+      }
     },
     triggerEmployeeArrivals: (state) => {
       state.employees.forEach((emp) => {
         if (emp.status === 'not_arrived' || emp.status === 'arriving') {
-          emp.status = 'working';
-          emp.currentThought = 'Bati o ponto, liguei o PC e iniciei as atividades!';
+          const isDemotivated = emp.isPunishedTransfer || emp.morale < 25;
+          const roll = Math.random();
+
+          if (isDemotivated && roll < 0.25) {
+            // Falta com atestado médico
+            emp.status = 'absent';
+            emp.absentDaysCount = (emp.absentDaysCount ?? 0) + 1;
+            emp.currentThought = 'Mandei atestado médico hoje. Sem condições psicológicas de pisar naquela empresa.';
+          } else if (isDemotivated && roll < 0.60) {
+            // Atraso expressivo
+            emp.status = 'late';
+            emp.currentThought = 'Chegando com mais de 1 hora de atraso... Perdi a vontade de pontualidade nesse setor.';
+          } else {
+            emp.status = 'working';
+            emp.currentThought = 'Bati o ponto, liguei o PC e iniciei as atividades!';
+          }
         }
       });
     },
@@ -437,17 +649,32 @@ export const employeeSlice = createSlice({
     },
     transferEmployeeDepartment: (
       state,
-      action: PayloadAction<{ employeeId: string; department: DepartmentType }>
+      action: PayloadAction<{ employeeId: string; department: DepartmentType; isCynicalPunishment?: boolean }>
     ) => {
       const emp = state.employees.find((e) => e.id === action.payload.employeeId);
       if (emp) {
         emp.department = action.payload.department;
-        emp.currentThought = `Transferido para o departamento de ${action.payload.department}. Me adaptando ao novo time.`;
+        if (action.payload.isCynicalPunishment) {
+          emp.isPunishedTransfer = true;
+          emp.morale = Math.max(0, emp.morale - 35);
+          emp.productivity = Math.max(0, emp.productivity - 25);
+          if (emp.skills) {
+            emp.skills.drama = Math.min(100, emp.skills.drama + 30);
+          }
+          emp.currentThought = '"Você estava infeliz no outro setor, te mudei pra esse pra ver se você se adapta!" - Fui humilhado(a) e transferido(a) de castigo!';
+        } else {
+          emp.currentThought = `Transferido para o departamento de ${action.payload.department}. Me adaptando ao novo time.`;
+        }
       }
     },
     giveEmployeeFeedback: (
       state,
-      action: PayloadAction<{ employeeId: string; type: 'praise' | 'reprimand' | 'coffee' }>
+      action: PayloadAction<{
+        employeeId: string;
+        type: 'praise' | 'reprimand' | 'coffee';
+        hasBroncaSemCulpa?: boolean;
+        hasCafeTurbinado?: boolean;
+      }>
     ) => {
       const emp = state.employees.find((e) => e.id === action.payload.employeeId);
       if (emp) {
@@ -456,18 +683,60 @@ export const employeeSlice = createSlice({
           emp.skills.loyalty = Math.min(100, emp.skills.loyalty + 5);
           emp.currentThought = 'Muito feliz com o elogio do Presidente sobre o meu trabalho!';
         } else if (action.payload.type === 'reprimand') {
-          emp.morale = Math.max(0, emp.morale - 10);
-          emp.skills.drama = Math.max(0, emp.skills.drama - 15);
-          if (emp.status === 'slacking' || emp.status === 'gossiping') {
-            emp.status = 'working';
+          if (action.payload.hasBroncaSemCulpa) {
+            // Habilidade Desbloqueada: Xingar / dar bronca sem reduzir moral!
+            emp.skills.drama = Math.max(0, emp.skills.drama - 20);
+            emp.productivity = Math.min(100, emp.productivity + 10);
+            if (emp.status === 'slacking' || emp.status === 'gossiping') {
+              emp.status = 'working';
+            }
+            emp.currentThought = 'O Presidente me deu uma bronca pedagógica certeira! Sem mimimi, foco total nas entregas.';
+          } else {
+            emp.morale = Math.max(0, emp.morale - 10);
+            emp.skills.drama = Math.max(0, emp.skills.drama - 15);
+            if (emp.status === 'slacking' || emp.status === 'gossiping') {
+              emp.status = 'working';
+            }
+            emp.currentThought = 'O Presidente me chamou a atenção. Preciso focar e evitar distrações.';
           }
-          emp.currentThought = 'O Presidente me chamou a atenção. Preciso focar e evitar distrações.';
         } else if (action.payload.type === 'coffee') {
+          const energyBoost = action.payload.hasCafeTurbinado ? 25 : 15;
           emp.morale = Math.min(100, emp.morale + 10);
-          emp.energy = Math.min(100, emp.energy + 15);
+          emp.energy = Math.min(100, emp.energy + energyBoost);
           emp.status = 'coffee';
-          emp.currentThought = 'Tomando um bom café pago pelo Presidente para recarregar!';
+          emp.currentThought = action.payload.hasCafeTurbinado
+            ? 'Esse espresso sagrado do Presidente me deu energia pura para produzir!'
+            : 'Tomando um bom café pago pelo Presidente para recarregar!';
         }
+      }
+    },
+    setEmployeeDelegatedRole: (
+      state,
+      action: PayloadAction<{ employeeId: string; role: EmployeeDelegatedRole }>
+    ) => {
+      if (action.payload.role !== 'none') {
+        state.employees.forEach((e) => {
+          if (e.delegatedRole === action.payload.role && e.id !== action.payload.employeeId) {
+            e.delegatedRole = 'none';
+          }
+        });
+      }
+      const emp = state.employees.find((e) => e.id === action.payload.employeeId);
+      if (emp) {
+        emp.delegatedRole = action.payload.role;
+        const roleTitles: Record<EmployeeDelegatedRole, string> = {
+          none: 'sem atribuição especial',
+          purchasing_manager: 'Gestor de Compras & Suprimentos',
+          production_supervisor: 'Supervisor de Produção',
+          pricing_manager: 'Gestor de Preços e Margem',
+          treasury_manager: 'Tesoureiro e Contas a Pagar',
+          legal_counsel: 'Assessor Jurídico e Compliance',
+          market_trader: 'Operador de Ações e Bolsa',
+          it_technician: 'Técnico de Suporte de TI',
+        };
+        emp.currentThought = action.payload.role === 'none'
+          ? 'Retornando às atividades normais de setor.'
+          : `Assumindo a delegação presidencial de ${roleTitles[action.payload.role]}!`;
       }
     },
     resetEmployeeState: () => {
@@ -476,12 +745,27 @@ export const employeeSlice = createSlice({
     loadEmployeeState: (_state, action: PayloadAction<EmployeeState>) => {
       return {
         ...action.payload,
-        employees: action.payload.employees.map((employee) => ({
-          ...employee,
-          relationshipScores: employee.relationshipScores ?? {},
-        })),
+        employees: action.payload.employees.map((employee) => {
+          const nextIds = { ...(employee.relationshipIds ?? {}) };
+          const nextScores = { ...(employee.relationshipScores ?? {}) };
+          delete nextIds[employee.id];
+          delete nextScores[employee.id];
+          return {
+            ...employee,
+            relationshipIds: nextIds,
+            relationshipScores: nextScores,
+          };
+        }),
       };
     },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(endDay, (state) => {
+      state.employees.forEach((emp) => {
+        emp.status = 'not_arrived';
+        emp.currentThought = 'Expediente encerrado. Até amanhã!';
+      });
+    });
   },
 });
 
@@ -490,17 +774,25 @@ export const {
   fireEmployee,
   updateEmployeeStatus,
   updateEmployeeMorale,
+  applyTeamWideEffects,
   updateEmployeeRelationship,
   applySocialInteraction,
   applySocialEventEffects,
+  updateEmployeeStats,
   promoteEmployee,
   assignLawyerToLawsuit,
+  settleLawsuit,
   resolveLawsuit,
+  reinstateEmployee,
+  triggerIndirectTerminationLawsuit,
   refreshCandidates,
+  replenishCandidates,
   setInitialEmployees,
   resetEmployeesForPlanningPhase,
+  clearEmployeesAtEndOfDay,
   triggerEmployeeArrivals,
   setEmployeeDailyTask,
+  setEmployeeDelegatedRole,
   transferEmployeeDepartment,
   giveEmployeeFeedback,
   resetEmployeeState,

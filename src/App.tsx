@@ -2,11 +2,17 @@ import React from 'react';
 import { Provider } from 'react-redux';
 import { store } from '@/Core/Redux/store';
 import { useAppSelector } from '@/Core/Hooks/useRedux';
+import { HelpModeProvider } from '@/Core/Hooks/useHelpMode';
+import { HelpInspector } from '@/UI/Components/molecules/HelpInspector';
+import { LandscapePrompt } from '@/UI/Components/molecules/LandscapePrompt';
+import { useFullscreen } from '@/Core/Hooks/useFullscreen';
 import { MainMenuTemplate } from '@/UI/Screens/MainMenu/templates';
 import { NewGameWizardTemplate } from '@/UI/Screens/NewGameWizard/templates';
 import { CompanyScreenTemplate } from '@/UI/Screens/Company/templates';
 
 const GameRouter: React.FC = () => {
+  // Inicializa listener global de fullscreen e trava em paisagem no primeiro toque
+  useFullscreen();
   const screenMode = useAppSelector((state) => state.game.screenMode);
 
   switch (screenMode) {
@@ -23,7 +29,11 @@ const GameRouter: React.FC = () => {
 export const App: React.FC = () => {
   return (
     <Provider store={store}>
-      <GameRouter />
+      <HelpModeProvider>
+        <GameRouter />
+        <HelpInspector />
+        <LandscapePrompt />
+      </HelpModeProvider>
     </Provider>
   );
 };

@@ -1,12 +1,32 @@
 import { describe, expect, it } from 'vitest';
+import { configureStore } from '@reduxjs/toolkit';
+import gameReducer from '@/Core/Redux/slices/gameSlice';
+import companyReducer from '@/Core/Redux/slices/companySlice';
+import financeReducer from '@/Core/Redux/slices/financeSlice';
+import marketReducer from '@/Core/Redux/slices/marketSlice';
 import employeeReducer, {
   applySocialEventEffects,
   applySocialInteraction,
+  hireEmployee,
   loadEmployeeState,
+  setInitialEmployees,
   updateEmployeeRelationship,
   type EmployeeState,
 } from '@/Core/Redux/slices/employeeSlice';
+import { processHourlySocial, checkSocialEvents } from '@/GameEngine/Social/socialEngine';
+import { OFFICE_SOCIAL_EVENTS_CATALOG } from '@/Shared/Constants/officeEventsCatalog';
 import type { Employee } from '@/Shared/Types';
+
+const createTestStore = () =>
+  configureStore({
+    reducer: {
+      game: gameReducer,
+      company: companyReducer,
+      finance: financeReducer,
+      employee: employeeReducer,
+      market: marketReducer,
+    },
+  });
 
 const createLegacyEmployee = (
   id: string,
@@ -317,5 +337,114 @@ describe('Fluxo 20: Motor social', () => {
     expect(nextState.employees[0].relationshipScores).toEqual({});
     expect(nextState.employees[1].relationshipIds).toEqual({});
     expect(nextState.employees[1].relationshipScores).toEqual({});
+  });
+
+  it('processHourlySocial bloqueia quando pausado ou com modal ativo e processa apenas um par por hora', () => {
+    const empA = createEmployee('emp-a', 'Alice', {
+      status: 'coffee',
+      morale: 50,
+      energy: 50,
+      relationshipIds: { 'emp-b': 'amigo', 'emp-c': 'amigo' },
+      relationshipScores: { 'emp-b': 40, 'emp-c': 40 },
+    });
+    const empB = createEmployee('emp-b', 'Beto', {
+      status: 'gossiping',
+      morale: 50,
+      energy: 50,
+      relationshipIds: { 'emp-a': 'amigo', 'emp-c': 'amigo' },
+      relationshipScores: { 'emp-a': 40, 'emp-c': 40 },
+    });
+    const empC = createEmployee('emp-c', 'Caio', {
+      status: 'coffee',
+      morale: 50,
+      energy: 50,
+      relationshipIds: { 'emp-a': 'amigo', 'emp-b': 'amigo' },
+      relationshipScores: { 'emp-a': 40, 'emp-b': 40 },
+    });
+
+    const store = createTestStore();
+    store.dispatch(setInitialEmployees([empA, empB, empC]));
+
+    // Paused (speed 0) -> blocked
+    processHourlySocial(store.dispatch, store.getState(), () => 0);
+    expect(store.getState().employee.employees[0].morale).toBe(50);
+
+    // Working + speed 1 -> processes first deterministic pair (emp-a & emp-b), not emp-c
+    const workingState = {
+      ...store.getState(),
+      game: { ...store.getState().game, speed: 1 as const, dayPhase: 'working' as const },
+    };
+    processHourlySocial(store.dispatch, workingState, () => 0);
+
+    const updated = store.getState().employee.employees;
+    expect(updated.find((e) => e.id === 'emp-a')?.morale).toBe(52);
+    expect(updated.find((e) => e.id === 'emp-b')?.morale).toBe(52);
+    expect(updated.find((e) => e.id === 'emp-c')?.morale).toBe(50);
+  });
+
+  it('processHourlySocial não aplica efeito direto em pares neutros', () => {
+    const empA = createEmployee('emp-a', 'Alice', { status: 'coffee', morale: 50 });
+    const empB = createEmployee('emp-b', 'Beto', { status: 'coffee', morale: 50 });
+    const store = createTestStore();
+    store.dispatch(setInitialEmployees([empA, empB]));
+
+    const workingState = {
+      ...store.getState(),
+      game: { ...store.getState().game, speed: 1 as const, dayPhase: 'working' as const },
+    };
+    processHourlySocial(store.dispatch, workingState, () => 0);
+
+    expect(store.getState().employee.employees[0].morale).toBe(50);
+    expect(store.getState().employee.employees[1].morale).toBe(50);
+  });
+
+  it('checkSocialEvents dispara evento social com socialContext e catálogo possui 3 eventos válidos', () => {
+    expect(OFFICE_SOCIAL_EVENTS_CATALOG).toHaveLength(3);
+    const ids = new Set(OFFICE_SOCIAL_EVENTS_CATALOG.map((e) => e.id));
+    expect(ids.size).toBe(3);
+    OFFICE_SOCIAL_EVENTS_CATALOG.forEach((evt) => {
+      expect(evt.choices.length).toBeGreaterThanOrEqual(2);
+    });
+
+    const store = createTestStore();
+    store.dispatch(
+      setInitialEmployees([
+        createEmployee('emp-a', 'Alice', { status: 'coffee' }),
+        createEmployee('emp-b', 'Beto', { status: 'gossiping' }),
+      ])
+    );
+
+    const workingState = {
+      ...store.getState(),
+      game: { ...store.getState().game, speed: 1 as const, dayPhase: 'working' as const },
+    };
+    checkSocialEvents(store.dispatch, workingState, () => 0);
+
+    const activeEvt = store.getState().game.activeOfficeEvent;
+    expect(activeEvt).not.toBeNull();
+    expect(activeEvt?.socialContext).toEqual({
+      actorEmployeeId: 'emp-a',
+      targetEmployeeId: 'emp-b',
+      relationshipKind: 'neutro',
+    });
+  });
+
+  it('inicializa mapas sociais neutros em setInitialEmployees e hireEmployee', () => {
+    const emp1 = createEmployee('emp-1', 'Ana');
+    const emp2 = createEmployee('emp-2', 'Bruno');
+    const initial = employeeReducer(
+      { employees: [], candidates: [emp2], lawsuits: [] },
+      setInitialEmployees([emp1])
+    );
+    expect(initial.employees[0].relationshipIds).toEqual({});
+
+    const afterHire = employeeReducer(
+      initial,
+      hireEmployee({ candidateId: 'emp-2', workstationId: 'ws-1', day: 1 })
+    );
+    expect(afterHire.employees[0].relationshipIds['emp-2']).toBe('neutro');
+    expect(afterHire.employees[0].relationshipScores?.['emp-2']).toBe(0);
+    expect(afterHire.employees[1].relationshipIds['emp-1']).toBe('neutro');
+    expect(afterHire.employees[1].relationshipScores?.['emp-1']).toBe(0);
   });
 });

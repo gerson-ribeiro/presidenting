@@ -3,7 +3,9 @@ import { useAppDispatch } from '@/Core/Hooks/useRedux';
 import { setupNewCompany } from '@/Core/Redux/slices/companySlice';
 import { setInitialFinance } from '@/Core/Redux/slices/financeSlice';
 import { setInitialEmployees } from '@/Core/Redux/slices/employeeSlice';
-import { setScreenMode, advanceToNextDay } from '@/Core/Redux/slices/gameSlice';
+import { setScreenMode, advanceToNextDay, setGameDifficulty } from '@/Core/Redux/slices/gameSlice';
+import { GameStorage } from '@/GameEngine/GameStorage';
+import { store } from '@/Core/Redux/store';
 import type {
   OfficeBuildingOption,
   SalesChannel,
@@ -11,9 +13,21 @@ import type {
   Employee,
   Workstation,
   PresidentCustomization,
+  ComputerDeviceType,
+  OperatingSystemType,
+  GameDifficulty,
+  ComputerConfig,
 } from '@/Shared/Types';
 
 import { OFFICE_CATALOG } from '@/Shared/Constants/officeCatalog';
+import {
+  COMPUTER_PRESETS,
+  CUSTOM_DESKTOP_TIERS,
+  OS_OPTIONS,
+  BASE_DESK_FURNITURE_COST,
+} from '@/Shared/Constants/hardwareCatalog';
+import { CANDIDATE_TALENT_POOL } from '@/Shared/Constants/candidatePool';
+import { DIFFICULTY_OPTIONS, type DifficultyOption } from '@/Shared/Constants/difficultyCatalog';
 
 export const OFFICE_OPTIONS: OfficeBuildingOption[] = OFFICE_CATALOG;
 
@@ -53,89 +67,12 @@ export const AVAILABLE_PRODUCTS: Product[] = [
   },
 ];
 
-export const INITIAL_CANDIDATES: Employee[] = [
-  {
-    id: 'emp-init-1',
-    name: 'Roberto Silva',
-    avatarSeed: 104,
-    role: 'auxiliar',
-    department: 'Producao',
-    salary: 1850.0,
-    contractType: 'CLT',
-    needsWorkstation: true,
-    workstationId: null,
-    morale: 85,
-    energy: 95,
-    productivity: 75,
-    skills: { competence: 65, loyalty: 82, drama: 20, initiative: 40 },
-    status: 'working',
-    currentThought: 'Pronto para dar o sangue na fábrica!',
-    hiredAtDay: 1,
-    relationshipIds: {},
-  },
-  {
-    id: 'emp-init-2',
-    name: 'Juliana Costa',
-    avatarSeed: 218,
-    role: 'assistente',
-    department: 'Vendas',
-    salary: 2200.0,
-    contractType: 'CLT',
-    needsWorkstation: true,
-    workstationId: null,
-    morale: 90,
-    energy: 90,
-    productivity: 82,
-    skills: { competence: 75, loyalty: 85, drama: 30, initiative: 65 },
-    status: 'working',
-    currentThought: 'Lista telefônica na mão, clientes na mira.',
-    hiredAtDay: 1,
-    relationshipIds: {},
-  },
-  {
-    id: 'emp-init-3',
-    name: 'Carlos Mendes',
-    avatarSeed: 342,
-    role: 'analista',
-    department: 'Vendas',
-    salary: 3100.0,
-    contractType: 'CLT',
-    needsWorkstation: true,
-    workstationId: null,
-    morale: 80,
-    energy: 88,
-    productivity: 85,
-    skills: { competence: 84, loyalty: 70, drama: 40, initiative: 78 },
-    status: 'working',
-    currentThought: 'Estratégias agressivas trazem grandes lucros.',
-    hiredAtDay: 1,
-    relationshipIds: {},
-  },
-  {
-    id: 'emp-init-4',
-    name: 'Camila Fernandes',
-    avatarSeed: 495,
-    role: 'auxiliar',
-    department: 'Producao',
-    salary: 1900.0,
-    contractType: 'CLT',
-    needsWorkstation: true,
-    workstationId: null,
-    morale: 88,
-    energy: 92,
-    productivity: 78,
-    skills: { competence: 70, loyalty: 90, drama: 15, initiative: 35 },
-    status: 'working',
-    currentThought: 'Controle de qualidade é o segredo do sucesso.',
-    hiredAtDay: 1,
-    relationshipIds: {},
-  },
-];
+export const INITIAL_CANDIDATES: Employee[] = CANDIDATE_TALENT_POOL;
 
 export const useNewGameWizard = () => {
   const dispatch = useAppDispatch();
 
-  // Wizard Step (1 to 6)
+  // Wizard Step (1 to 7)
   const [currentStep, setCurrentStep] = useState<number>(1);
 
   // Step 1: President Customization
@@ -151,52 +88,173 @@ export const useNewGameWizard = () => {
     mood: 'normal',
   });
 
-  // Step 2: Company Name & Office
+  // Step 2: Game Difficulty & Line of Credit
+  const [selectedDifficultyId, setSelectedDifficultyId] = useState<GameDifficulty>('normal');
+
+  // Step 3: Company Name & Office
   const [companyName, setCompanyName] = useState<string>('Minha Empresa S/A');
   const [selectedOffice, setSelectedOffice] = useState<OfficeBuildingOption>(
     OFFICE_CATALOG.find((o) => o.id === 'office-centro') || OFFICE_CATALOG[0]
   );
 
-  // Step 3: Products & Sales Channel
+  // Step 4: Products & Sales Channel
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>(['prod-1', 'prod-2']);
   const [salesChannel, setSalesChannel] = useState<SalesChannel>('online');
 
-  // Step 4: Desks & Workstations
+  // Step 5: Desks & Individual Workstation Configurations
   const [desksToBuy, setDesksToBuy] = useState<number>(2);
+  const [activeDeskIndex, setActiveDeskIndex] = useState<number>(0);
 
-  // Step 5: Employees
-  const [selectedCandidateIds, setSelectedCandidateIds] = useState<string[]>(['emp-init-1', 'emp-init-2']);
+  // Individual desk configs list
+  const [deskConfigs, setDeskConfigs] = useState<ComputerConfig[]>([
+    { ...COMPUTER_PRESETS[0] },
+    { ...COMPUTER_PRESETS[0] },
+  ]);
+
+  // Editor states for active desk
+  const [isCustomHardware, setIsCustomHardware] = useState<boolean>(false);
+  const [customDeviceType, setCustomDeviceType] = useState<ComputerDeviceType>('desktop');
+  const [customTierId, setCustomTierId] = useState<string>('tier-entry');
+  const [customOs, setCustomOs] = useState<OperatingSystemType>('Linux');
+  const [customRamGb, setCustomRamGb] = useState<number>(4);
+  const [customStorage, setCustomStorage] = useState<string>('SSD 120GB');
+
+  // Step 6: Candidate Filters & Selection
+  const [selectedCandidateIds, setSelectedCandidateIds] = useState<string[]>(['emp-init-1', 'cand-prod-1']);
+  const [candidateRoleFilter, setCandidateRoleFilter] = useState<string>('all');
+  const [candidateExpFilter, setCandidateExpFilter] = useState<string>('all');
+  const [candidateDeptFilter, setCandidateDeptFilter] = useState<string>('all');
 
   // Modal de Capacidade de Mesas Insuficiente
   const [isInsufficientDesksModalOpen, setIsInsufficientDesksModalOpen] = useState<boolean>(false);
 
+  const handleSetDesksToBuy = (nextDeskCount: number) => {
+    const normalizedDeskCount = Math.max(1, nextDeskCount);
+    setDesksToBuy(normalizedDeskCount);
+    setDeskConfigs((prev) => {
+      if (prev.length === normalizedDeskCount) return prev;
+      if (normalizedDeskCount > prev.length) {
+        const next = [...prev];
+        while (next.length < normalizedDeskCount) {
+          next.push({ ...COMPUTER_PRESETS[0] });
+        }
+        return next;
+      }
+      return prev.slice(0, normalizedDeskCount);
+    });
+    setActiveDeskIndex((prev) => Math.min(prev, normalizedDeskCount - 1));
+  };
+
+  // Selected Difficulty Object
+  const selectedDifficulty: DifficultyOption = useMemo(() => {
+    return DIFFICULTY_OPTIONS.find((d) => d.id === selectedDifficultyId) || DIFFICULTY_OPTIONS[0];
+  }, [selectedDifficultyId]);
+
+  // Custom hardware calculations for editor
+  const selectedCustomTier = useMemo(() => {
+    return CUSTOM_DESKTOP_TIERS.find((t) => t.id === customTierId) || CUSTOM_DESKTOP_TIERS[0];
+  }, [customTierId]);
+
+  const customComputerCost = useMemo(() => {
+    const osObj = OS_OPTIONS.find((o) => o.id === customOs);
+    const osCost = osObj ? osObj.licenseCost : 0;
+    const ramExtra = customRamGb > selectedCustomTier.baseRamGb ? (customRamGb - selectedCustomTier.baseRamGb) * 25 : 0;
+    const deviceExtra = customDeviceType === 'notebook' ? 300 : 0;
+    return selectedCustomTier.hardwareCost + osCost + ramExtra + deviceExtra;
+  }, [selectedCustomTier, customOs, customRamGb, customDeviceType]);
+
+  // Current active desk config
+  const activeDeskConfig = useMemo<ComputerConfig>(() => {
+    return deskConfigs[activeDeskIndex] || COMPUTER_PRESETS[0];
+  }, [deskConfigs, activeDeskIndex]);
+
+  // Handlers for individual desk configuration
+  const handleSelectPresetForActiveDesk = (presetId: string) => {
+    const preset = COMPUTER_PRESETS.find((p) => p.id === presetId) || COMPUTER_PRESETS[0];
+    setIsCustomHardware(false);
+    setDeskConfigs((prev) => {
+      const next = [...prev];
+      next[activeDeskIndex] = { ...preset };
+      return next;
+    });
+  };
+
+  const handleApplyCustomToActiveDesk = () => {
+    const newConfig: ComputerConfig = {
+      deviceType: customDeviceType,
+      modelName: customDeviceType === 'notebook' ? `Notebook Customizado (${customOs})` : `PC Customizado (${customOs})`,
+      os: customOs,
+      cpu: selectedCustomTier.cpu,
+      ramGb: customRamGb,
+      storage: customStorage,
+      hardwareCost: selectedCustomTier.hardwareCost,
+      osCost: OS_OPTIONS.find((o) => o.id === customOs)?.licenseCost || 0,
+      totalCost: customComputerCost,
+      description: `Configuração personalizada com ${selectedCustomTier.name} e ${customOs}.`,
+      tier: selectedCustomTier.tier,
+      isPreset: false,
+    };
+    setDeskConfigs((prev) => {
+      const next = [...prev];
+      next[activeDeskIndex] = newConfig;
+      return next;
+    });
+  };
+
+  const handleApplyActiveConfigToAll = () => {
+    const current = deskConfigs[activeDeskIndex] || COMPUTER_PRESETS[0];
+    setDeskConfigs(Array(desksToBuy).fill({ ...current }));
+  };
+
   // Costs calculation
-  const STARTING_LOAN = 50000;
-  const DESK_UNIT_COST = 800;
-  const desksCost = desksToBuy * DESK_UNIT_COST;
+  const STARTING_LOAN = selectedDifficulty.startingLoan;
+  const deskFurnitureCost = BASE_DESK_FURNITURE_COST; // R$ 450
+  const desksCost = useMemo(() => {
+    return deskConfigs.slice(0, desksToBuy).reduce((sum, cfg) => sum + (deskFurnitureCost + cfg.totalCost), 0);
+  }, [deskConfigs, desksToBuy, deskFurnitureCost]);
+
   const depositCost = selectedOffice.initialDeposit;
   const totalUpfrontCost = depositCost + desksCost;
   const remainingCash = STARTING_LOAN - totalUpfrontCost;
+
+  // Active desk unit cost
+  const workstationUnitCost = deskFurnitureCost + activeDeskConfig.totalCost;
+  const computerUnitCost = activeDeskConfig.totalCost;
+
+  // Filtered Candidates
+  const filteredCandidates = useMemo(() => {
+    return INITIAL_CANDIDATES.filter((cand) => {
+      if (candidateRoleFilter !== 'all' && cand.role !== candidateRoleFilter) return false;
+      if (candidateExpFilter !== 'all' && cand.experienceLevel !== candidateExpFilter) return false;
+      if (candidateDeptFilter !== 'all' && cand.department !== candidateDeptFilter) return false;
+      return true;
+    });
+  }, [candidateRoleFilter, candidateExpFilter, candidateDeptFilter]);
 
   // Reatividade de Expressão do Avatar do Presidente
   const currentPresidentMood = useMemo<NonNullable<PresidentCustomization['mood']>>(() => {
     if (isInsufficientDesksModalOpen) return 'stressed';
     if (currentStep === 1) return president.mood || 'normal';
     if (currentStep === 2) {
+      if (selectedDifficultyId === 'musk_must_die') return 'stressed';
+      if (selectedDifficultyId === 'normal') return 'happy';
+      return 'normal';
+    }
+    if (currentStep === 3) {
       if (selectedOffice.id === 'office-paulista') return 'happy';
       if (selectedOffice.id === 'office-garagem') return 'stressed';
       return 'normal';
     }
-    if (currentStep === 3) {
+    if (currentStep === 4) {
       return selectedProductIds.length >= 2 ? 'happy' : 'normal';
     }
-    if (currentStep === 4) {
-      return remainingCash < 41000 ? 'stressed' : 'normal';
-    }
     if (currentStep === 5) {
-      return selectedCandidateIds.length === desksToBuy ? 'happy' : 'normal';
+      return remainingCash < STARTING_LOAN * 0.35 ? 'stressed' : 'normal';
     }
     if (currentStep === 6) {
+      return selectedCandidateIds.length === desksToBuy ? 'happy' : 'normal';
+    }
+    if (currentStep === 7) {
       return 'happy';
     }
     return 'normal';
@@ -204,9 +262,11 @@ export const useNewGameWizard = () => {
     currentStep,
     isInsufficientDesksModalOpen,
     president.mood,
+    selectedDifficultyId,
     selectedOffice.id,
     selectedProductIds.length,
     remainingCash,
+    STARTING_LOAN,
     selectedCandidateIds.length,
     desksToBuy,
   ]);
@@ -254,21 +314,21 @@ export const useNewGameWizard = () => {
         return;
       }
     }
-    if (currentStep === 2) {
+    if (currentStep === 3) {
       if (!companyName.trim()) {
         alert('Por favor, informe a Razão Social da empresa.');
         return;
       }
       if (desksToBuy > selectedOffice.baseDesks) {
-        setDesksToBuy(selectedOffice.baseDesks);
+        handleSetDesksToBuy(selectedOffice.baseDesks);
       }
     }
-    if (currentStep === 4) {
+    if (currentStep === 5) {
       if (selectedCandidateIds.length > desksToBuy) {
         setSelectedCandidateIds(selectedCandidateIds.slice(0, desksToBuy));
       }
     }
-    setCurrentStep((prev) => Math.min(6, prev + 1));
+    setCurrentStep((prev) => Math.min(7, prev + 1));
   };
 
   const handlePrevStep = () => {
@@ -280,16 +340,24 @@ export const useNewGameWizard = () => {
   };
 
   const handleGrandOpening = () => {
-    // 1. Build Workstations
+    // 1. Build Workstations with individual computer configurations
     const workstations: Workstation[] = [];
-    for (let i = 1; i <= desksToBuy; i++) {
+    for (let i = 0; i < desksToBuy; i++) {
+      const config = deskConfigs[i] || COMPUTER_PRESETS[0];
       workstations.push({
-        id: `desk-${i}`,
+        id: `desk-${i + 1}`,
         roomName: 'Operações',
-        name: `Estação Operacional ${i.toString().padStart(2, '0')}`,
+        name: `Estação Operacional ${(i + 1).toString().padStart(2, '0')}`,
         assignedEmployeeId: null,
         isBroken: false,
         qualityLevel: 1,
+        computerType: config.deviceType,
+        computerModel: config.modelName,
+        os: config.os,
+        cpu: config.cpu,
+        ramGb: config.ramGb,
+        storage: config.storage,
+        computerCost: config.totalCost,
       });
     }
 
@@ -315,7 +383,15 @@ export const useNewGameWizard = () => {
       selectedProductIds.includes(p.id)
     );
 
-    // 4. Setup Company
+    // 4. Set Difficulty and Tax Rate in GameState
+    dispatch(
+      setGameDifficulty({
+        difficulty: selectedDifficulty.id,
+        taxRate: selectedDifficulty.taxRate,
+      })
+    );
+
+    // 5. Setup Company
     dispatch(
       setupNewCompany({
         name: companyName,
@@ -330,21 +406,39 @@ export const useNewGameWizard = () => {
       })
     );
 
-    // 5. Setup Finance
+    // 6. Setup Finance according to Difficulty parameters
     dispatch(
       setInitialFinance({
         startingCash: STARTING_LOAN - desksCost,
         monthlyRent: selectedOffice.monthlyRent,
         initialDeposit: depositCost,
+        startingLoan: selectedDifficulty.startingLoan,
+        monthlyInstallment: selectedDifficulty.monthlyInstallment,
+        totalDebt: selectedDifficulty.totalDebt,
+        remainingInstallments: selectedDifficulty.installments,
+        interestRateMonthly: selectedDifficulty.monthlyInterestRate,
       })
     );
 
-    // 6. Setup Employees
+    // 7. Setup Employees
     dispatch(setInitialEmployees(hiredEmployees));
 
-    // 7. Advance time & switch to dashboard
+    // 8. Advance time & switch to dashboard
     dispatch(advanceToNextDay());
     dispatch(setScreenMode('game_dashboard'));
+
+    try {
+      const state = store.getState();
+      GameStorage.save({
+        game: state.game,
+        company: state.company,
+        finance: state.finance,
+        employees: state.employee,
+        market: state.market,
+      });
+    } catch (e) {
+      console.error('Falha ao salvar estado inicial do jogo:', e);
+    }
   };
 
   return {
@@ -352,6 +446,9 @@ export const useNewGameWizard = () => {
     president,
     updatePresidentField,
     currentPresidentMood,
+    selectedDifficultyId,
+    setSelectedDifficultyId,
+    selectedDifficulty,
     companyName,
     setCompanyName,
     selectedOffice,
@@ -361,14 +458,45 @@ export const useNewGameWizard = () => {
     salesChannel,
     setSalesChannel,
     desksToBuy,
-    setDesksToBuy,
+    handleSetDesksToBuy,
+    activeDeskIndex,
+    setActiveDeskIndex,
+    deskConfigs,
+    activeDeskConfig,
+    handleSelectPresetForActiveDesk,
+    handleApplyCustomToActiveDesk,
+    handleApplyActiveConfigToAll,
+    isCustomHardware,
+    setIsCustomHardware,
+    customDeviceType,
+    setCustomDeviceType,
+    customTierId,
+    setCustomTierId,
+    customOs,
+    setCustomOs,
+    customRamGb,
+    setCustomRamGb,
+    customStorage,
+    setCustomStorage,
+    selectedCustomTier,
+    workstationUnitCost,
+    deskFurnitureCost,
+    computerUnitCost,
     selectedCandidateIds,
     handleToggleCandidate,
+    candidateRoleFilter,
+    setCandidateRoleFilter,
+    candidateExpFilter,
+    setCandidateExpFilter,
+    candidateDeptFilter,
+    setCandidateDeptFilter,
+    filteredCandidates,
     isInsufficientDesksModalOpen,
     handleCloseInsufficientModal,
     depositCost,
     desksCost,
     remainingCash,
+    startingLoan: STARTING_LOAN,
     handleNextStep,
     handlePrevStep,
     handleCancel,

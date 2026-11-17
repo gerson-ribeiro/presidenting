@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PixelModal } from '@/UI/Components/atom/PixelModal';
 import { PixelButton } from '@/UI/Components/atom/PixelButton';
 import { PixelBadge } from '@/UI/Components/atom/PixelBadge';
 import { PixelAvatar } from '@/UI/Components/atom/PixelAvatar';
-import type { Employee, EmployeeDailyTask, DepartmentType } from '@/Shared/Types';
+import { PromotionRoleSelector } from '@/UI/Components/molecules/PromotionRoleSelector';
+import type { Employee, EmployeeDailyTask, DepartmentType, EmployeeDelegatedRole } from '@/Shared/Types';
 import { formatCurrency, getRoleTitle, getStatusBadge } from '@/Shared/Utils/formatters';
 import {
   ModalContent,
@@ -29,16 +30,22 @@ import {
   Award,
   UserX,
   Building,
+  Crown,
 } from 'lucide-react';
 
 export interface EmployeeInteractionModalProps {
   isOpen: boolean;
   onClose: () => void;
   employee: Employee | null;
+  companyLevel?: number;
+  companyCash?: number;
   onSetDailyTask: (employeeId: string, task: EmployeeDailyTask) => void;
-  onTransferDepartment: (employeeId: string, department: DepartmentType) => void;
+  hasBroncaSemCulpa?: boolean;
+  hasCafeTurbinado?: boolean;
+  onSetDelegatedRole?: (employeeId: string, role: EmployeeDelegatedRole) => void;
+  onTransferDepartment: (employeeId: string, department: DepartmentType, isCynicalPunishment?: boolean) => void;
   onGiveFeedback: (employeeId: string, type: 'praise' | 'reprimand' | 'coffee') => void;
-  onPromote: (employeeId: string) => void;
+  onPromote: (employeeId: string, targetRole?: Employee['role'], newSalary?: number) => void;
   onFire: (employeeId: string, type: 'justa_causa' | 'sem_justa_causa', reason: string) => void;
 }
 
@@ -46,13 +53,43 @@ export const EmployeeInteractionModal: React.FC<EmployeeInteractionModalProps> =
   isOpen,
   onClose,
   employee,
+  companyLevel = 1,
+  companyCash = 10000,
+  hasBroncaSemCulpa,
+  hasCafeTurbinado,
   onSetDailyTask,
+  onSetDelegatedRole,
   onTransferDepartment,
   onGiveFeedback,
   onPromote,
   onFire,
 }) => {
-  const [activeTab, setActiveTab] = useState<'visao_geral' | 'tarefas' | 'feedbacks' | 'carreira'>('visao_geral');
+  const [activeTab, setActiveTab] = useState<'visao_geral' | 'delegacoes' | 'tarefas' | 'feedbacks' | 'carreira'>('visao_geral');
+  const [isCynicalMode, setIsCynicalMode] = useState<boolean>(false);
+
+  const ALL_ROLES_HIERARCHY: Employee['role'][] = [
+    'estagiario',
+    'auxiliar',
+    'assistente',
+    'analista',
+    'coordenador',
+    'supervisor',
+    'gerente',
+    'diretor',
+    'vice_presidente',
+  ];
+
+  const currentRoleIdx = employee ? ALL_ROLES_HIERARCHY.indexOf(employee.role) : -1;
+  const eligiblePromotionRoles = currentRoleIdx >= 0 ? ALL_ROLES_HIERARCHY.slice(currentRoleIdx + 1) : [];
+  const firstEligibleRole = eligiblePromotionRoles[0] || 'vice_presidente';
+  const isMaxRole = !employee || employee.role === 'vice_presidente' || eligiblePromotionRoles.length === 0;
+
+  const [selectedTargetRole, setSelectedTargetRole] = useState<Employee['role']>(firstEligibleRole);
+  const [isPromotionSelectorOpen, setIsPromotionSelectorOpen] = useState(false);
+
+  useEffect(() => {
+    setSelectedTargetRole(firstEligibleRole);
+  }, [employee?.id, employee?.role, firstEligibleRole]);
 
   if (!employee) return null;
 
@@ -103,16 +140,84 @@ export const EmployeeInteractionModal: React.FC<EmployeeInteractionModalProps> =
     },
   ];
 
+  const delegatedRolesList: Array<{
+    id: EmployeeDelegatedRole;
+    title: string;
+    description: string;
+    icon: string;
+    badge: string;
+  }> = [
+    {
+      id: 'purchasing_manager',
+      title: 'Gestor de Compras & Suprimentos',
+      description: 'Monitora o estoque de matéria-prima e compra automaticamente do fornecedor padrão quando o estoque cair abaixo de 25 un.',
+      icon: '📦',
+      badge: 'SUPRIMENTOS',
+    },
+    {
+      id: 'production_supervisor',
+      title: 'Supervisor de Linha de Produção',
+      description: 'Supervisiona a fabricação de produtos, garantindo produção contínua em lotes enquanto houver insumos industriais.',
+      icon: '🏭',
+      badge: 'FÁBRICA',
+    },
+    {
+      id: 'pricing_manager',
+      title: 'Gestor de Preços e Margem Comercial',
+      description: 'Analisa a demanda de mercado e ajusta o preço ótimo de venda dos produtos para maximizar o lucro.',
+      icon: '🏷️',
+      badge: 'PRICING',
+    },
+    {
+      id: 'treasury_manager',
+      title: 'Tesoureiro e Contas a Pagar',
+      description: 'Quita faturas de fornecedores, administra pagamentos e amortiza parcelas de empréstimo quando houver caixa disponível.',
+      icon: '💰',
+      badge: 'TESOURARIA',
+    },
+    {
+      id: 'legal_counsel',
+      title: 'Assessor Jurídico e Compliance',
+      description: 'Contesta processos trabalhistas, negocia acordos e blinda a empresa contra multas e sanções.',
+      icon: '⚖️',
+      badge: 'JURÍDICO',
+    },
+    {
+      id: 'market_trader',
+      title: 'Operador de Ações e Bolsa',
+      description: 'Acompanha o pregão da B3-Pixel e oportunidades na Gazeta dos Negócios.',
+      icon: '📈',
+      badge: 'B3-PIXEL',
+    },
+    {
+      id: 'it_technician',
+      title: 'Técnico de Suporte de TI & Infra',
+      description: 'Conserta computadores com defeito imediatamente sem custo avulso e atende reclamações de lentidão de máquinas.',
+      icon: '💻',
+      badge: 'SUPORTE TI',
+    },
+    {
+      id: 'none',
+      title: 'Sem Delegação Especial (Padrão)',
+      description: 'O colaborador foca exclusivamente nas suas atribuições de rotina básica do setor contratado.',
+      icon: '📋',
+      badge: 'OPERACIONAL',
+    },
+  ];
+
   const availableDepartments: DepartmentType[] = [
     'Producao',
     'Vendas',
     'RH',
     'Financeiro',
     'Juridico',
+    'TI',
     'Geral',
   ];
 
-  const nextPromotedSalary = Math.round(employee.salary * 1.25);
+  const targetRoleIdx = ALL_ROLES_HIERARCHY.indexOf(selectedTargetRole);
+  const roleJump = Math.max(1, targetRoleIdx - currentRoleIdx);
+  const nextPromotedSalary = Math.round(employee.salary * Math.pow(1.25, roleJump));
 
   return (
     <PixelModal
@@ -133,6 +238,11 @@ export const EmployeeInteractionModal: React.FC<EmployeeInteractionModalProps> =
                 <span className={`px-2 py-0.5 text-[10px] font-pixel ${statusBadge.color}`}>
                   {statusBadge.label}
                 </span>
+                {employee.delegatedRole && employee.delegatedRole !== 'none' && (
+                  <PixelBadge bg="#d97706">
+                    👑 LÍDER DELEGADO
+                  </PixelBadge>
+                )}
               </div>
               <p className="font-screen text-xs text-sky-300">
                 {getRoleTitle(employee.role)} • Setor: {employee.department}
@@ -166,6 +276,12 @@ export const EmployeeInteractionModal: React.FC<EmployeeInteractionModalProps> =
             onClick={() => setActiveTab('visao_geral')}
           >
             📊 Visão Geral
+          </TabButton>
+          <TabButton
+            $isActive={activeTab === 'delegacoes'}
+            onClick={() => setActiveTab('delegacoes')}
+          >
+            👑 Delegação Executiva
           </TabButton>
           <TabButton
             $isActive={activeTab === 'tarefas'}
@@ -260,6 +376,60 @@ export const EmployeeInteractionModal: React.FC<EmployeeInteractionModalProps> =
           </div>
         )}
 
+        {/* Conteúdo Aba: Delegações Executivas */}
+        {activeTab === 'delegacoes' && (
+          <div className="space-y-3">
+            <div className="bg-slate-900 border border-amber-600/40 p-3">
+              <h4 className="font-pixel text-xs text-amber-300 flex items-center gap-2">
+                <Crown size={14} /> Atribuição de Responsabilidades Presidenciais
+              </h4>
+              <p className="font-screen text-xs text-slate-300 mt-1">
+                Ao delegar um papel executivo para este colaborador, ele assumirá autonomamente essa função durante o expediente.
+                Sem colaboradores delegados, você (o Presidente) precisa executar todas as tarefas manualmente pelo painel!
+              </p>
+            </div>
+
+            <ActionGrid>
+              {delegatedRolesList.map((role) => {
+                const isCurrent = (employee.delegatedRole || 'none') === role.id;
+                return (
+                  <ActionCard
+                    key={role.id}
+                    $isActive={isCurrent}
+                    onClick={() => onSetDelegatedRole?.(employee.id, role.id)}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="text-base">{role.icon}</span>
+                          <span className="font-pixel text-[11px] text-white">{role.title}</span>
+                        </div>
+                        <PixelBadge bg={isCurrent ? '#d97706' : '#334155'}>
+                          {role.badge}
+                        </PixelBadge>
+                      </div>
+                      <p className="font-screen text-xs text-slate-300">{role.description}</p>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-800/80 flex justify-end">
+                      <PixelButton
+                        size="sm"
+                        variant={isCurrent ? 'warning' : 'primary'}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSetDelegatedRole?.(employee.id, role.id);
+                        }}
+                      >
+                        {isCurrent ? '✓ Papel Delegado' : 'Delegar Função'}
+                      </PixelButton>
+                    </div>
+                  </ActionCard>
+                );
+              })}
+            </ActionGrid>
+          </div>
+        )}
+
         {/* Conteúdo Aba 2: Diretrizes Diárias */}
         {activeTab === 'tarefas' && (
           <div className="space-y-3">
@@ -340,17 +510,25 @@ export const EmployeeInteractionModal: React.FC<EmployeeInteractionModalProps> =
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <AlertTriangle className="text-amber-400" size={18} />
-                      <span className="font-pixel text-xs text-amber-300">Dar Puxão de Orelha / Reclamar</span>
+                      <AlertTriangle className={hasBroncaSemCulpa ? 'text-yellow-400' : 'text-amber-400'} size={18} />
+                      <span className="font-pixel text-xs text-amber-300">
+                        {hasBroncaSemCulpa ? '🗣️ Bronca Pedagógica (Xingamento Coach)' : 'Dar Puxão de Orelha / Reclamar'}
+                      </span>
                     </div>
                     <p className="font-screen text-xs text-slate-300">
-                      Chame a atenção por lentidão, procrastinação ou fofoca excessiva.
+                      {hasBroncaSemCulpa
+                        ? 'Xingue e dê uma bronca firme na equipe com técnicas de coaching agressivo.'
+                        : 'Chame a atenção por lentidão, procrastinação ou fofoca excessiva.'}
                     </p>
-                    <span className="font-mono text-xs text-amber-400 font-bold block">
-                      Efeitos: -10 Moral, -15 Drama (interrompe fofocas e enrolação)
+                    <span className={`font-mono text-xs font-bold block ${hasBroncaSemCulpa ? 'text-emerald-400' : 'text-amber-400'}`}>
+                      {hasBroncaSemCulpa
+                        ? '👑 Efeito Habilidade: 0 Moral perdida, -20 Drama, +10 Produtividade (sem mimimi!)'
+                        : 'Efeitos: -10 Moral, -15 Drama (interrompe fofocas e enrolação)'}
                     </span>
                   </div>
-                  <PixelButton variant="warning" size="sm">Admoestar</PixelButton>
+                  <PixelButton variant="warning" size="sm">
+                    {hasBroncaSemCulpa ? 'Xingar / Bronca' : 'Admoestar'}
+                  </PixelButton>
                 </div>
               </ActionCard>
 
@@ -360,13 +538,17 @@ export const EmployeeInteractionModal: React.FC<EmployeeInteractionModalProps> =
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <Coffee className="text-sky-400" size={18} />
-                      <span className="font-pixel text-xs text-sky-300">Pagar um Café Expresso</span>
+                      <span className="font-pixel text-xs text-sky-300">
+                        {hasCafeTurbinado ? '☕ Espresso Italiano Sagrado' : 'Pagar um Café Expresso'}
+                      </span>
                     </div>
                     <p className="font-screen text-xs text-slate-300">
                       Ofereça um café expresso cortesia do Presidente para reanimar a energia.
                     </p>
                     <span className="font-mono text-xs text-sky-400 font-bold block">
-                      Efeitos: +10 Moral, +15 Energia
+                      {hasCafeTurbinado
+                        ? '☕ Efeito Habilidade: +10 Moral, +25 Energia (Recarga Máxima!)'
+                        : 'Efeitos: +10 Moral, +15 Energia'}
                     </span>
                   </div>
                   <PixelButton variant="primary" size="sm">Pagar Café</PixelButton>
@@ -380,14 +562,47 @@ export const EmployeeInteractionModal: React.FC<EmployeeInteractionModalProps> =
         {activeTab === 'carreira' && (
           <div className="space-y-4">
             {/* Transferir Departamento */}
-            <div className="bg-slate-900 border border-slate-800 p-3 space-y-2">
-              <div className="flex items-center gap-2">
-                <Building size={16} className="text-sky-400" />
-                <span className="font-pixel text-[11px] text-white">Transferir de Departamento</span>
+            <div className={`p-3 space-y-2 border transition-all ${
+              isCynicalMode
+                ? 'bg-rose-950/40 border-rose-800'
+                : 'bg-slate-900 border-slate-800'
+            }`}>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Building size={16} className={isCynicalMode ? 'text-rose-400' : 'text-sky-400'} />
+                  <span className={`font-pixel text-[11px] ${isCynicalMode ? 'text-rose-300' : 'text-white'}`}>
+                    {isCynicalMode ? '😈 Transferência Punitiva (Castigo Cínico)' : 'Transferir de Departamento'}
+                  </span>
+                </div>
+                <PixelButton
+                  size="sm"
+                  variant={isCynicalMode ? 'danger' : 'secondary'}
+                  onClick={() => setIsCynicalMode(!isCynicalMode)}
+                >
+                  {isCynicalMode ? '✓ Modo Castigo Ativo' : '😈 Modo Castigo Cínico'}
+                </PixelButton>
               </div>
-              <p className="font-screen text-xs text-slate-300">
-                Alocar o colaborador em outro departamento altera a equipe produtiva ou comercial.
-              </p>
+
+              {isCynicalMode ? (
+                <div className="bg-rose-950/80 border border-rose-700/60 p-2 font-screen text-xs text-rose-200 space-y-1">
+                  <p className="font-bold text-rose-300">
+                    &ldquo;Você estava infeliz no outro setor, te mudei pra esse pra ver se você se adapta!&rdquo;
+                  </p>
+                  <p className="text-[11px] text-rose-300/80">
+                    ⚠️ <strong>Efeito Tóxico:</strong> Queda de 35 Moral, -25 Produtividade, +30 Drama. O colaborador passará a ter chances diárias de faltar com atestado médico (absent) e chegar com grandes atrasos (late).
+                  </p>
+                </div>
+              ) : (
+                <p className="font-screen text-xs text-slate-300">
+                  Alocar o colaborador em outro departamento altera a equipe produtiva ou comercial.
+                </p>
+              )}
+
+              {employee.isPunishedTransfer && (
+                <div className="bg-amber-950/60 border border-amber-800/80 p-2 text-xs font-screen text-amber-200">
+                  ⚠️ <strong>Colaborador Punido:</strong> Atualmente sob transferência de castigo patronal (desmotivado e propenso a atrasos e atestados).
+                </div>
+              )}
 
               <div className="grid grid-cols-2 md:grid-cols-3 gap-2 pt-1">
                 {availableDepartments.map((dept) => {
@@ -396,15 +611,23 @@ export const EmployeeInteractionModal: React.FC<EmployeeInteractionModalProps> =
                     <button
                       key={dept}
                       disabled={isCurrent}
-                      onClick={() => onTransferDepartment(employee.id, dept)}
+                      onClick={() => (isCynicalMode ? onTransferDepartment(employee.id, dept, true) : onTransferDepartment(employee.id, dept))}
                       className={`p-2 font-pixel text-[10px] text-left border flex items-center justify-between transition-colors ${
                         isCurrent
-                          ? 'border-sky-500 bg-sky-950 text-white cursor-default'
+                          ? isCynicalMode
+                            ? 'border-rose-500 bg-rose-950 text-white cursor-default'
+                            : 'border-sky-500 bg-sky-950 text-white cursor-default'
+                          : isCynicalMode
+                          ? 'border-rose-800 bg-slate-950 text-rose-200 hover:border-rose-500 hover:bg-rose-950/60 hover:text-white'
                           : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-sky-400 hover:text-white'
                       }`}
                     >
                       <span>{dept}</span>
-                      {isCurrent && <span className="text-[9px] text-sky-300">Atual</span>}
+                      {isCurrent && (
+                        <span className={`text-[9px] ${isCynicalMode ? 'text-rose-300' : 'text-sky-300'}`}>
+                          Atual
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -418,17 +641,78 @@ export const EmployeeInteractionModal: React.FC<EmployeeInteractionModalProps> =
                   <Award size={16} className="text-emerald-400" />
                   <span className="font-pixel text-[11px] text-emerald-300">Plano de Carreira & Reconhecimento</span>
                 </div>
-                <PixelBadge bg="#059669">+25% Salário</PixelBadge>
+                <PixelBadge bg={isMaxRole ? '#ca8a04' : '#059669'}>
+                  {isMaxRole ? 'TOPO DA CARREIRA' : `+${(Math.pow(1.25, roleJump) * 100 - 100).toFixed(0)}% Salário`}
+                </PixelBadge>
               </div>
-              <p className="font-screen text-xs text-slate-300">
-                Promover o colaborador avança sua hierarquia funcional, concede reconhecimento profissional (+20 Moral) e reajusta o salário para <strong>{formatCurrency(nextPromotedSalary)}</strong>.
-              </p>
-              <div className="pt-1">
-                <PixelButton variant="success" size="md" onClick={() => onPromote(employee.id)}>
-                  <Award size={14} className="inline mr-1" />
-                  Conceder Promoção de Cargo
-                </PixelButton>
-              </div>
+
+              {isMaxRole ? (
+                <div className="p-3 bg-amber-950/40 border border-amber-600/60 font-screen text-xs text-amber-300 flex items-center gap-2">
+                  <Crown size={16} className="text-amber-400 shrink-0" />
+                  <span>
+                    <strong>Cargo Máximo Atingido:</strong> {employee.name} já ocupa o cargo de Vice-Presidente da empresa. Não há posições superiores para promoção.
+                  </span>
+                </div>
+              ) : isPromotionSelectorOpen ? (
+                <PromotionRoleSelector
+                  currentRole={employee.role}
+                  currentSalary={employee.salary}
+                  companyLevel={companyLevel}
+                  companyCash={companyCash}
+                  onSelectRole={(newRole, newSalary) => {
+                    onPromote(employee.id, newRole, newSalary);
+                    setIsPromotionSelectorOpen(false);
+                  }}
+                  onCancel={() => setIsPromotionSelectorOpen(false)}
+                />
+              ) : (
+                <>
+                  <p className="font-screen text-xs text-slate-300">
+                    Promover o colaborador avança sua hierarquia funcional e reajusta o salário para <strong>{formatCurrency(Math.round(nextPromotedSalary / 22))}/dia</strong> (base CLT: {formatCurrency(nextPromotedSalary)}/mês).
+                  </p>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-screen text-xs text-slate-300">Próximo Nível:</span>
+                      <select
+                        value={selectedTargetRole}
+                        onChange={(e) => setSelectedTargetRole(e.target.value as Employee['role'])}
+                        className="bg-slate-950 border border-slate-700 text-white font-mono text-xs px-2 py-1.5 focus:border-emerald-500"
+                      >
+                        {eligiblePromotionRoles.map((role) => {
+                          const jump = Math.max(1, ALL_ROLES_HIERARCHY.indexOf(role) - currentRoleIdx);
+                          const sal = Math.round(employee.salary * Math.pow(1.25, jump));
+                          return (
+                            <option key={role} value={role}>
+                              {getRoleTitle(role)} — {formatCurrency(Math.round(sal / 22))}/dia ({formatCurrency(sal)}/mês)
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+
+                    <PixelButton
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setIsPromotionSelectorOpen(true)}
+                    >
+                      <Award size={12} className="inline mr-1" />
+                      Ver Escada Completa de Cargos
+                    </PixelButton>
+                  </div>
+
+                  <div className="pt-2">
+                    <PixelButton
+                      variant="success"
+                      size="md"
+                      onClick={() => onPromote(employee.id, selectedTargetRole, nextPromotedSalary)}
+                    >
+                      <Award size={14} className="inline mr-1" />
+                      Promover para {getRoleTitle(selectedTargetRole)}
+                    </PixelButton>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Desligamento Contratual */}

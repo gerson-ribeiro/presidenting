@@ -3,6 +3,7 @@ import gameReducer from './slices/gameSlice';
 import companyReducer from './slices/companySlice';
 import financeReducer from './slices/financeSlice';
 import employeeReducer from './slices/employeeSlice';
+import marketReducer from './slices/marketSlice';
 
 export const store = configureStore({
   reducer: {
@@ -10,6 +11,7 @@ export const store = configureStore({
     company: companyReducer,
     finance: financeReducer,
     employee: employeeReducer,
+    market: marketReducer,
   },
 });
 

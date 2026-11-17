@@ -53,7 +53,7 @@ export const RoomHeader = styled.div<{ $bgColor?: string }>`
 `;
 
 export const DeskGrid = styled.div.attrs({
-  className: 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 p-3',
+  className: 'grid grid-cols-1 md:grid-cols-2 gap-3.5 p-3',
 })``;
 
 export const DeskCard = styled.div<{ $isOccupied: boolean; $isBroken: boolean }>`

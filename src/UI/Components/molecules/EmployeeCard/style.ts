@@ -24,25 +24,29 @@ export const TopRow = styled.div`
 `;
 
 export const NameText = styled.h4`
-  font-family: 'Press Start 2P', monospace;
-  font-size: 10px;
+  font-family: 'Silkscreen', monospace;
+  font-size: 13px;
+  font-weight: 700;
   color: #f8fafc;
   margin: 0;
+  line-height: 1.2;
 `;
 
 export const RoleText = styled.span`
   font-family: 'Silkscreen', monospace;
-  font-size: 11px;
-  color: #94a3b8;
+  font-size: 10px;
+  color: #38bdf8;
+  display: block;
+  margin-top: 2px;
 `;
 
 export const ThoughtBubble = styled.div`
   font-family: 'VT323', monospace;
-  font-size: 15px;
-  line-height: 1.2;
-  color: #cbd5e1;
+  font-size: 16px;
+  line-height: 1.3;
+  color: #e2e8f0;
   background-color: #020617;
-  padding: 6px 8px;
+  padding: 6px 10px;
   border-left: 3px solid #6366f1;
   font-style: italic;
 `;

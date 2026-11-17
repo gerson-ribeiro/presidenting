@@ -141,7 +141,33 @@ export const financeSlice = createSlice({
       state.monthRevenue = 0;
       state.monthExpenses = 0;
     },
-    setInitialFinance: (state, action: PayloadAction<{ startingCash: number; monthlyRent: number; initialDeposit: number }>) => {
+    setInitialFinance: (
+      state,
+      action: PayloadAction<{
+        startingCash: number;
+        monthlyRent: number;
+        initialDeposit: number;
+        startingLoan?: number;
+        monthlyInstallment?: number;
+        totalDebt?: number;
+        remainingInstallments?: number;
+        interestRateMonthly?: number;
+      }>
+    ) => {
+      const loanAmount = action.payload.startingLoan ?? 50000;
+      const installment = action.payload.monthlyInstallment ?? 2450;
+      const totalDebt = action.payload.totalDebt ?? installment * 36;
+      const remainingInst = action.payload.remainingInstallments ?? 36;
+      const interestRate = action.payload.interestRateMonthly ?? 0.035;
+
+      state.bankLoan = {
+        principal: loanAmount,
+        interestRateMonthly: interestRate,
+        monthlyInstallment: installment,
+        remainingInstallments: remainingInst,
+        totalDebtRemaining: totalDebt,
+      };
+
       state.cash = action.payload.startingCash - action.payload.initialDeposit;
       state.monthlyRent = action.payload.monthlyRent;
       state.history = [
@@ -151,8 +177,8 @@ export const financeSlice = createSlice({
           month: 1,
           type: 'revenue',
           category: 'banco',
-          amount: 50000,
-          description: 'Liberação de Empréstimo Bancário Inicial (36x R$ 2.450)',
+          amount: loanAmount,
+          description: `Liberação de Empréstimo Bancário Inicial (${remainingInst}x R$ ${installment.toLocaleString('pt-BR')})`,
         },
         {
           id: 'init-deposit-entry',

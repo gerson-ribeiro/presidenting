@@ -1,10 +1,9 @@
-export const formatCurrency = (amount: number, currency: 'BRL' | 'USD' = 'BRL'): string => {
-  return new Intl.NumberFormat(currency === 'BRL' ? 'pt-BR' : 'en-US', {
-    style: 'currency',
-    currency: currency,
+export const formatCurrency = (amount: number): string => {
+  const formattedNumber = new Intl.NumberFormat('pt-BR', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(amount);
+  return `B$ ${formattedNumber}`;
 };
 
 export const formatGameTime = (hour: number, day: number, month: number, year: number): string => {

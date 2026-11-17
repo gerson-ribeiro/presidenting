@@ -9,10 +9,15 @@ import { MessageSquareQuote } from 'lucide-react';
 
 export interface DialogueModalProps {
   dialogue: ActiveDialogue | null;
+  hasIntuitionSkill?: boolean;
   onSelectChoice: (choice: DialogueChoice) => void;
 }
 
-export const DialogueModal: React.FC<DialogueModalProps> = ({ dialogue, onSelectChoice }) => {
+export const DialogueModal: React.FC<DialogueModalProps> = ({
+  dialogue,
+  hasIntuitionSkill = false,
+  onSelectChoice,
+}) => {
   if (!dialogue) return null;
 
   return (
@@ -53,9 +58,11 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({ dialogue, onSelect
             >
               <div className="flex justify-between items-center">
                 <ToneTag $tone={choice.tone}>{choice.tone}</ToneTag>
-                <span className="font-mono text-[11px] text-slate-400">
-                  {choice.consequenceSummary}
-                </span>
+                {hasIntuitionSkill && choice.consequenceSummary && (
+                  <span className="font-mono text-[11px] text-slate-400">
+                    {choice.consequenceSummary}
+                  </span>
+                )}
               </div>
               <p className="font-retro text-base text-slate-200 mt-1">{choice.text}</p>
             </ChoiceOption>

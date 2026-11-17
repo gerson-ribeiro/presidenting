@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { ModalBackdrop, ModalCard, ModalHeader, ModalTitle, ModalCloseBtn } from './style';
+import { ModalBackdrop, ModalCard, ModalHeader, ModalTitle, ModalCloseBtn, ModalBody } from './style';
 import { X } from 'lucide-react';
 
 export interface PixelModalProps {
@@ -47,7 +47,7 @@ export const PixelModal: React.FC<PixelModalProps> = ({
             </ModalCloseBtn>
           )}
         </ModalHeader>
-        <div>{children}</div>
+        <ModalBody>{children}</ModalBody>
       </ModalCard>
     </ModalBackdrop>
   );

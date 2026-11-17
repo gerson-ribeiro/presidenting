@@ -7,10 +7,17 @@ export interface GameSaveState {
   company: unknown;
   finance: unknown;
   employees: unknown;
+  market?: unknown;
 }
 
 export const GameStorage = {
-  save(state: { game: unknown; company: unknown; finance: unknown; employees: unknown }): boolean {
+  save(state: {
+    game: unknown;
+    company: unknown;
+    finance: unknown;
+    employees: unknown;
+    market?: unknown;
+  }): boolean {
     try {
       const payload: GameSaveState = {
         version: 1,

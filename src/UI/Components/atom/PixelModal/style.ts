@@ -18,7 +18,11 @@ export const ModalCard = styled.div<{ $maxWidth?: string; $borderColor?: string 
   position: relative;
   width: 100%;
   max-width: ${({ $maxWidth }) => $maxWidth || '540px'};
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
   padding: 20px;
+  overflow: hidden;
 
   /* Pixel Art Borders */
   box-shadow:
@@ -31,6 +35,13 @@ export const ModalCard = styled.div<{ $maxWidth?: string; $borderColor?: string 
   border: 2px solid ${({ $borderColor }) => $borderColor || '#38bdf8'};
 `;
 
+export const ModalBody = styled.div`
+  overflow-y: auto;
+  flex: 1;
+  padding-right: 4px;
+  min-height: 0;
+`;
+
 export const ModalHeader = styled.div`
   display: flex;
   align-items: center;
@@ -38,6 +49,7 @@ export const ModalHeader = styled.div`
   border-bottom: 2px dashed #334155;
   padding-bottom: 12px;
   margin-bottom: 16px;
+  flex-shrink: 0;
 `;
 
 export const ModalTitle = styled.h2`

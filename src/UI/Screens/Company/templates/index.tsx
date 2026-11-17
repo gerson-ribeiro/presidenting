@@ -2,36 +2,29 @@ import React from 'react';
 import {
   ScreenContainer,
   MainContent,
-  NotificationPanel,
-  NotificationItem,
-  DayControlBar,
 } from './style';
 import { useCompanyScreen } from '../hooks/useCompanyScreen';
+import { useFullscreen } from '@/Core/Hooks/useFullscreen';
 import { TopNavigation } from '@/UI/Components/organisms/TopNavigation';
 import { OfficeSimulationView } from '@/UI/Components/organisms/OfficeSimulationView';
 import { FinancialLedger } from '@/UI/Components/organisms/FinancialLedger';
 import { StaffManagement } from '@/UI/Components/organisms/StaffManagement';
 import { ProductCatalog } from '@/UI/Components/organisms/ProductCatalog';
 import { LegalDepartment } from '@/UI/Components/organisms/LegalDepartment';
-import { WorkshiftConfig } from '@/UI/Components/molecules/WorkshiftConfig';
+import { CompetitorMarket } from '@/UI/Components/organisms/CompetitorMarket';
+import { MarketNewspaperModal } from '@/UI/Components/organisms/MarketNewspaperModal';
 import { UrgentAlertModal } from '@/UI/Components/organisms/UrgentAlertModal';
 import { DialogueModal } from '@/UI/Components/organisms/DialogueModal';
+import { OfficeEventModal } from '@/UI/Components/organisms/OfficeEventModal';
 import { DayRecapModal } from '@/UI/Components/organisms/DayRecapModal';
 import { OfficeRenovationModal } from '@/UI/Components/organisms/OfficeRenovationModal';
 import { EmployeeInteractionModal } from '@/UI/Components/organisms/EmployeeInteractionModal';
-import { PixelButton } from '@/UI/Components/atom/PixelButton';
-import { PixelBadge } from '@/UI/Components/atom/PixelBadge';
-import {
-  Bell,
-  AlertCircle,
-  Info,
-  CheckCircle2,
-  Play,
-  Square,
-  Home,
-  SunMedium,
-  Clock,
-} from 'lucide-react';
+import { BuyWorkstationModal } from '@/UI/Components/organisms/BuyWorkstationModal';
+import { CourtHearingModal } from '@/UI/Components/organisms/CourtHearingModal';
+import { SatisfactionSurveyModal } from '@/UI/Components/organisms/SatisfactionSurveyModal';
+import { QuestLog } from '@/UI/Components/organisms/QuestLog';
+import { PresidentCabinet } from '@/UI/Components/organisms/PresidentCabinet';
+import { MarketingHub } from '@/UI/Components/organisms/MarketingHub';
 
 export const CompanyScreenTemplate: React.FC = () => {
   const {
@@ -56,11 +49,22 @@ export const CompanyScreenTemplate: React.FC = () => {
     handleSelectTab,
     handleUpdateWorkshift,
     handleBuyDesk,
+    isBuyWorkstationModalOpen,
+    handleCloseBuyDesk,
+    handleConfirmBuyWorkstation,
+    handleReplenishCandidates,
     handleRepairDesk,
     handleHire,
     handleFire,
     handlePromote,
     handleProduceBatch,
+    handleBuyRawMaterials,
+    handleSetSelectedSupplier,
+    handleSetITSupportService,
+    handleSetITSupportOption,
+    handleUpdateProductPrice,
+    handleAddNewProduct,
+    handleSetEmployeeDelegatedRole,
     handlePayOffLoanChunk,
     handleAssignLawyer,
     handleSimulateHearing,
@@ -71,13 +75,50 @@ export const CompanyScreenTemplate: React.FC = () => {
     handleStartDay,
     handleEndDay,
     handleAdvanceToNextDay,
-    handleReturnToMenu,
     hasCltCleaner,
     handleSetCleaningService,
+    market,
+    handleBuyStock,
+    handleSellStock,
+    handleSignConsultingContract,
+    handleCancelConsultingContract,
+    handleBidPublicTender,
+    handleCancelPublicTender,
+    handleAcceptInquiry,
+    handleRejectInquiry,
+    handleOpenNewspaper,
+    handleCloseNewspaper,
+    todayRealDate,
+    handleClaimQuestReward,
+    handleUnlockPresidentSkill,
+    handleSetPresidentProLabore,
+    handleBuyPersonalAsset,
+    handleLaunchMarketingCampaign,
+    handleDelegateMarketing,
+    handleResolveOfficeEvent,
+    handleOpenCourtHearing,
+    handleCloseCourtHearing,
+    handleProposeSettlement,
+    handleRejectSettlementAndGoToDefense,
+    handleSelectDefenseArgument,
+    handleExecuteCourtVerdict,
+    isSatisfactionSurveyModalOpen,
+    handleOpenSatisfactionSurvey,
+    handleCloseSatisfactionSurvey,
+    handleRunNewSatisfactionSurvey,
+    handleRetaliateFireEmployee,
+    handleCynicalTransfer,
+    handleStartPatentResearch,
+    handleRegisterPatentINPI,
+    handleTakeoverAsSubsidiary,
+    handleMergeCompetitor,
+    handleLiquidateCompetitor,
+    handleBuyEspionageReport,
   } = useCompanyScreen();
 
-  const isWorking = game.dayPhase === 'working';
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
   const isPlanning = game.dayPhase === 'planning';
+  const hasIntuitionSkill = company.unlockedPresidentSkills?.includes('skill_intuicao_gestor');
 
   return (
     <ScreenContainer>
@@ -90,98 +131,29 @@ export const CompanyScreenTemplate: React.FC = () => {
         time={game.time}
         speed={game.speed}
         activeTab={game.activeTab}
+        hasUnreadNewspaper={!market.hasReadNewspaperToday}
+        pendingQuestsCount={(company.quests || []).filter((q) => q.isCompleted && !q.claimed).length}
+        skillPoints={company.presidentSkillPoints || 0}
+        dayPhase={game.dayPhase}
+        workshiftEndHour={game.workshift.endHour}
+        activeMacroShock={market.activeMacroShock && market.activeMacroShock.daysRemaining > 0 ? market.activeMacroShock : null}
         onSetSpeed={handleSetSpeed}
         onSelectTab={handleSelectTab}
+        onOpenNewspaper={handleOpenNewspaper}
+        onStartDay={handleStartDay}
+        onEndDay={handleEndDay}
+        onOpenCrisis={handleOpenNewspaper}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={toggleFullscreen}
       />
 
-      {/* Barra de Controle de Ciclo de Expediente Diário */}
-      <DayControlBar>
-        <div className="flex items-center gap-3">
-          {isPlanning ? (
-            <div className="flex items-center gap-2">
-              <span className="p-1.5 bg-amber-500/20 border border-amber-500/40 text-amber-400">
-                <SunMedium size={18} />
-              </span>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-pixel text-[11px] text-white">PLANEJAMENTO MATINAL</span>
-                  <PixelBadge bg="#d97706">DIA {game.time.day}</PixelBadge>
-                </div>
-                <p className="font-screen text-[11px] text-slate-400">
-                  Defina metas, contratações e mobília. Clique em &ldquo;Iniciar Expediente&rdquo; para abrir a empresa.
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2">
-              <span className="p-1.5 bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 animate-pulse">
-                <Clock size={18} />
-              </span>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-pixel text-[11px] text-emerald-300">EXPEDIENTE EM OPERAÇÃO</span>
-                  <PixelBadge bg="#16a34a">{game.time.hour}:00 às {game.workshift.endHour}:00</PixelBadge>
-                </div>
-                <p className="font-screen text-[11px] text-slate-400">
-                  Colaboradores trabalhando e vendas ativas. O expediente encerra às {game.workshift.endHour}:00.
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-center gap-3">
-          {isPlanning && (
-            <PixelButton variant="success" size="md" onClick={handleStartDay}>
-              <Play size={14} className="inline mr-1" /> ▶ INICIAR EXPEDIENTE
-            </PixelButton>
-          )}
-
-          {isWorking && (
-            <PixelButton variant="danger" size="sm" onClick={handleEndDay}>
-              <Square size={12} className="inline mr-1" /> ⏹ Encerrar Expediente
-            </PixelButton>
-          )}
-
-          <PixelButton variant="secondary" size="sm" onClick={handleReturnToMenu} title="Salvar e Voltar ao Menu">
-            <Home size={12} className="inline mr-1" /> Menu
-          </PixelButton>
-        </div>
-      </DayControlBar>
-
       <MainContent>
-        {/* Barra de Ajuste de Expediente Corporativo */}
-        <WorkshiftConfig
-          workshift={game.workshift}
-          onUpdateWorkshift={handleUpdateWorkshift}
-        />
-
-        {/* Painel de Avisos e Notificações Rápidas */}
-        {game.notifications.length > 0 && (
-          <NotificationPanel>
-            <div className="flex items-center gap-2 text-[10px] font-pixel text-slate-400 border-b border-slate-800 pb-1">
-              <Bell size={12} className="text-amber-400" />
-              Diário de Ocorrências da Presidência
-            </div>
-            {game.notifications.slice(0, 3).map((notif) => (
-              <NotificationItem key={notif.id} $type={notif.type}>
-                {notif.type === 'danger' && <AlertCircle size={14} className="shrink-0" />}
-                {notif.type === 'warning' && <AlertCircle size={14} className="shrink-0" />}
-                {notif.type === 'success' && <CheckCircle2 size={14} className="shrink-0" />}
-                {notif.type === 'info' && <Info size={14} className="shrink-0" />}
-                <span>
-                  <strong>[Dia {notif.time.day} - {notif.time.hour}:00]</strong> {notif.title}: {notif.message}
-                </span>
-              </NotificationItem>
-            ))}
-          </NotificationPanel>
-        )}
-
         {/* Telas / Abas Ativas */}
         {game.activeTab === 'office' && (
           <OfficeSimulationView
             company={company}
             employees={employee.employees}
+            currentHour={game.time.hour}
             onSelectEmployee={handleOpenEmployeeModal}
             onBuyWorkstation={handleBuyDesk}
             onRepairWorkstation={handleRepairDesk}
@@ -197,7 +169,13 @@ export const CompanyScreenTemplate: React.FC = () => {
             history={finance.history}
             monthRevenue={finance.monthRevenue}
             monthExpenses={finance.monthExpenses}
+            delegatedTreasuryManager={employee.employees.find((e) => e.delegatedRole === 'treasury_manager') || null}
+            itSupportService={company.itSupportService}
+            itSupportOptionId={company.itSupportOptionId}
+            taxRate={game.taxRate}
             onPayOffLoanChunk={handlePayOffLoanChunk}
+            onSetITSupportService={handleSetITSupportService}
+            onSelectITOption={handleSetITSupportOption}
           />
         )}
 
@@ -207,14 +185,23 @@ export const CompanyScreenTemplate: React.FC = () => {
             candidates={employee.candidates}
             workstations={company.workstations}
             cash={finance.cash}
-            hasHRDepartment={company.departments.RH}
+            hasHRDepartment={Boolean(
+              company.departments?.RH ||
+              employee.employees.some((e) => e.department === 'RH' && e.status !== 'absent')
+            )}
             delegations={company.delegations}
+            workshift={game.workshift}
+            notifications={game.notifications}
+            onUpdateWorkshift={handleUpdateWorkshift}
             onHire={handleHire}
             onFire={handleFire}
             onPromote={handlePromote}
             onAssignLeader={handleAssignLeader}
             onToggleDirective={handleToggleDirective}
             onInteract={handleOpenEmployeeModal}
+            onReplenishCandidates={handleReplenishCandidates}
+            lastSurveyAverageRating={company.lastSatisfactionSurvey?.averageRating}
+            onOpenSatisfactionSurvey={handleOpenSatisfactionSurvey}
           />
         )}
 
@@ -222,7 +209,21 @@ export const CompanyScreenTemplate: React.FC = () => {
           <ProductCatalog
             products={company.products}
             cash={finance.cash}
+            rawMaterials={company.rawMaterials}
+            selectedSupplierId={company.selectedSupplierId}
+            delegatedPurchasingManager={employee.employees.find((e) => e.delegatedRole === 'purchasing_manager') || null}
+            delegatedProductionSupervisor={employee.employees.find((e) => e.delegatedRole === 'production_supervisor') || null}
+            delegatedPricingManager={employee.employees.find((e) => e.delegatedRole === 'pricing_manager') || null}
+            patents={company.patents}
+            activeResearchId={company.activeResearchId}
+            totalRoyaltiesEarned={company.totalRoyaltiesEarned}
             onProduceBatch={handleProduceBatch}
+            onUpdateProductPrice={handleUpdateProductPrice}
+            onAddNewProduct={handleAddNewProduct}
+            onBuyRawMaterials={handleBuyRawMaterials}
+            onSetSelectedSupplier={handleSetSelectedSupplier}
+            onStartPatentResearch={handleStartPatentResearch}
+            onRegisterPatentINPI={handleRegisterPatentINPI}
           />
         )}
 
@@ -233,11 +234,84 @@ export const CompanyScreenTemplate: React.FC = () => {
             cash={finance.cash}
             onAssignLawyer={handleAssignLawyer}
             onSimulateHearing={handleSimulateHearing}
+            onOpenCourtHearing={handleOpenCourtHearing}
+          />
+        )}
+
+        {game.activeTab === 'market' && (
+          <CompetitorMarket
+            competitors={market.competitors}
+            portfolio={market.portfolio}
+            activeConsulting={market.activeConsulting}
+            cash={finance.cash}
+            employees={employee.employees}
+            tenders={market.tenders}
+            activeTenders={market.activeTenders}
+            companyReputation={company.reputation}
+            totalTakeoverProfitsEarned={market.totalTakeoverProfitsEarned}
+            espionageReports={market.espionageReports}
+            activeMacroShock={market.activeMacroShock}
+            onBuyStock={handleBuyStock}
+            onSellStock={handleSellStock}
+            onSignConsultingContract={handleSignConsultingContract}
+            onCancelConsultingContract={handleCancelConsultingContract}
+            onBidPublicTender={handleBidPublicTender}
+            onCancelPublicTender={handleCancelPublicTender}
+            onTakeoverAsSubsidiary={handleTakeoverAsSubsidiary}
+            onMergeCompetitor={handleMergeCompetitor}
+            onLiquidateCompetitor={handleLiquidateCompetitor}
+            onBuyEspionageReport={handleBuyEspionageReport}
+            onOpenNewspaper={handleOpenNewspaper}
+          />
+        )}
+
+        {game.activeTab === 'marketing' && (
+          <MarketingHub
+            activeCampaign={company.activeMarketingCampaign}
+            delegatedLeaderId={company.marketingDelegatedLeaderId}
+            companyCash={finance.cash}
+            eligibleLeaders={employee.employees.filter(
+              (e) => e.department === 'Vendas' || e.department === 'Geral'
+            )}
+            onLaunchCampaign={handleLaunchMarketingCampaign}
+            onSetDelegation={handleDelegateMarketing}
+          />
+        )}
+
+        {game.activeTab === 'quests' && (
+          <QuestLog
+            quests={company.quests}
+            onClaimReward={handleClaimQuestReward}
+            realDate={todayRealDate}
+            companyLevel={company.level}
+            currentXp={company.xp}
+            xpToNextLevel={company.xpToNextLevel}
+          />
+        )}
+
+        {game.activeTab === 'cabinet' && (
+          <PresidentCabinet
+            president={company.president}
+            companyLevel={company.level}
+            currentXp={company.xp}
+            xpToNextLevel={company.xpToNextLevel}
+            skillPoints={company.presidentSkillPoints}
+            unlockedSkills={company.unlockedPresidentSkills}
+            personalCash={company.president.personalCash || 0}
+            proLaboreMonthly={company.president.proLaboreMonthly || 0}
+            ownedAssets={company.president.personalAssets || []}
+            companyCash={finance.cash}
+            quests={company.quests}
+            realDate={todayRealDate}
+            onUnlockSkill={handleUnlockPresidentSkill}
+            onSetProLabore={handleSetPresidentProLabore}
+            onBuyAsset={handleBuyPersonalAsset}
+            onClaimQuestReward={handleClaimQuestReward}
           />
         )}
       </MainContent>
 
-      {/* Modais Globais de Emergência, Diálogo, Fechamento Diário e Reformas Prediais */}
+      {/* Modais Globais de Emergência, Diálogo, Fechamento Diário, Reformas e Gazeta */}
       <UrgentAlertModal
         alert={game.activeUrgentAlert}
         onResolveAlert={handleResolveUrgentAlert}
@@ -245,13 +319,35 @@ export const CompanyScreenTemplate: React.FC = () => {
 
       <DialogueModal
         dialogue={game.activeDialogue}
+        hasIntuitionSkill={hasIntuitionSkill}
         onSelectChoice={handleSelectDialogueChoice}
+      />
+
+      <OfficeEventModal
+        event={game.activeOfficeEvent}
+        hasIntuitionSkill={hasIntuitionSkill}
+        onSelectChoice={handleResolveOfficeEvent}
       />
 
       <DayRecapModal
         isOpen={game.dayPhase === 'recap'}
         recapData={game.recapData}
+        contamination={market.lastDayContamination}
         onAdvanceDay={handleAdvanceToNextDay}
+        onAcceptInquiry={handleAcceptInquiry}
+        onRejectInquiry={handleRejectInquiry}
+      />
+
+      <MarketNewspaperModal
+        isOpen={market.isNewspaperModalOpen}
+        onClose={handleCloseNewspaper}
+        day={game.time.day}
+        news={market.todayNews}
+        competitors={market.competitors}
+        portfolio={market.portfolio}
+        activeMacroShock={market.activeMacroShock}
+        onStartDay={isPlanning ? handleStartDay : undefined}
+        onGoToMarket={() => handleSelectTab('market')}
       />
 
       <OfficeRenovationModal
@@ -266,15 +362,58 @@ export const CompanyScreenTemplate: React.FC = () => {
         onRelocateOffice={handleRelocateOffice}
       />
 
+      <BuyWorkstationModal
+        isOpen={isBuyWorkstationModalOpen}
+        onClose={handleCloseBuyDesk}
+        currentDesksCount={company.workstations.length}
+        maxDesksCapacity={company.currentOfficeMaxDesks || company.officeBuilding?.maxDesks || 6}
+        cash={finance.cash}
+        onConfirmBuy={handleConfirmBuyWorkstation}
+        onOpenRenovationModal={handleOpenRenovations}
+      />
+
       <EmployeeInteractionModal
         isOpen={isEmployeeModalOpen}
         onClose={handleCloseEmployeeModal}
         employee={selectedEmployeeForModal}
+        companyLevel={company.level}
+        companyCash={finance.cash}
+        hasBroncaSemCulpa={company.unlockedPresidentSkills?.includes('skill_bronca_sem_culpa')}
+        hasCafeTurbinado={company.unlockedPresidentSkills?.includes('skill_cafe_turbinado')}
         onSetDailyTask={handleSetEmployeeDailyTask}
+        onSetDelegatedRole={handleSetEmployeeDelegatedRole}
         onTransferDepartment={handleTransferDepartment}
         onGiveFeedback={handleGiveFeedback}
         onPromote={handlePromote}
         onFire={handleFire}
+      />
+
+      <CourtHearingModal
+        isOpen={!!game.activeCourtHearing}
+        onClose={handleCloseCourtHearing}
+        hearing={game.activeCourtHearing}
+        lawsuit={employee.lawsuits.find((l) => l.id === game.activeCourtHearing?.lawsuitId) || null}
+        assignedLawyerEmployee={
+          employee.employees.find(
+            (e) =>
+              e.id ===
+              employee.lawsuits.find((l) => l.id === game.activeCourtHearing?.lawsuitId)?.assignedLawyerId
+          ) || null
+        }
+        cash={finance.cash}
+        onProposeSettlement={handleProposeSettlement}
+        onRejectSettlementAndGoToDefense={handleRejectSettlementAndGoToDefense}
+        onSelectDefenseArgument={handleSelectDefenseArgument}
+        onExecuteVerdict={handleExecuteCourtVerdict}
+      />
+
+      <SatisfactionSurveyModal
+        isOpen={isSatisfactionSurveyModalOpen}
+        onClose={handleCloseSatisfactionSurvey}
+        survey={company.lastSatisfactionSurvey}
+        onRunNewSurvey={handleRunNewSatisfactionSurvey}
+        onRetaliateFire={handleRetaliateFireEmployee}
+        onCynicalTransfer={handleCynicalTransfer}
       />
     </ScreenContainer>
   );

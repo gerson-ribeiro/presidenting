@@ -54,7 +54,7 @@ export const EmployeeCard: React.FC<EmployeeCardProps> = ({
       </StatBarContainer>
 
       <div className="flex justify-between items-center text-xs font-mono text-slate-400 pt-1 border-t border-slate-800">
-        <span>Salário CLT: <strong className="text-emerald-400">{formatCurrency(employee.salary)}</strong></span>
+        <span>Diária CLT: <strong className="text-emerald-400">{formatCurrency(Math.round(employee.salary / 22))}/dia</strong></span>
         <span>{employee.workstationId ? 'Com Mesa' : 'Sem Estação!'}</span>
       </div>
     </CardWrapper>

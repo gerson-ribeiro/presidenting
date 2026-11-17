@@ -6,6 +6,7 @@ import gameReducer, { setScreenMode } from '@/Core/Redux/slices/gameSlice';
 import companyReducer from '@/Core/Redux/slices/companySlice';
 import financeReducer, { addRevenue, addExpense } from '@/Core/Redux/slices/financeSlice';
 import employeeReducer from '@/Core/Redux/slices/employeeSlice';
+import marketReducer, { acceptCommercialInquiry } from '@/Core/Redux/slices/marketSlice';
 import { CompanyScreenTemplate } from '@/UI/Screens/Company/templates';
 
 const createTestStore = () =>
@@ -15,6 +16,7 @@ const createTestStore = () =>
       company: companyReducer,
       finance: financeReducer,
       employee: employeeReducer,
+      market: marketReducer,
     },
   });
 
@@ -94,9 +96,32 @@ describe('Fluxo 8: Ciclo Diário de Expediente & Fechamento (DayRecapModal)', ()
     // Modal de fechamento deve abrir
     expect(screen.getByText('FECHAMENTO DO EXPEDIENTE - DIA 1')).toBeInTheDocument();
     expect(screen.getByText('LUCRO DIÁRIO')).toBeInTheDocument();
-    expect(screen.getByText(/\+R\$[\s\u00A0]*3\.500,00/)).toBeInTheDocument(); // Receita bruta
-    expect(screen.getByText(/-R\$[\s\u00A0]*1\.200,00/)).toBeInTheDocument(); // Custos do dia
-    expect(screen.getByText(/\+R\$[\s\u00A0]*2\.300,00/)).toBeInTheDocument(); // Resultado líquido
+    expect(screen.getByText(/\+[BR]\$[\s\u00A0]*3\.500,00/)).toBeInTheDocument(); // Receita bruta
+    expect(screen.getByText(/-[BR]\$[\s\u00A0]*1\.200,00/)).toBeInTheDocument(); // Custos do dia
+    expect(screen.getByText(/\+[BR]\$[\s\u00A0]*2\.300,00/)).toBeInTheDocument(); // Resultado líquido
+  });
+
+  it('deve incluir no fechamento a versão atualizada das sondagens comerciais', () => {
+    render(
+      <Provider store={store}>
+        <CompanyScreenTemplate />
+      </Provider>
+    );
+
+    const inquiry = store.getState().market.commercialInquiries[0];
+    expect(inquiry.status).toBe('pending');
+
+    fireEvent.click(screen.getByText(/▶ INICIAR EXPEDIENTE/i));
+
+    act(() => {
+      store.dispatch(acceptCommercialInquiry({ inquiryId: inquiry.id }));
+    });
+
+    expect(store.getState().market.commercialInquiries[0].status).toBe('accepted');
+
+    fireEvent.click(screen.getByText(/⏹ Encerrar Expediente/i));
+
+    expect(store.getState().game.recapData?.commercialInquiries?.[0].status).toBe('accepted');
   });
 
   it('deve indicar PREJUÍZO DIÁRIO quando as despesas superarem as receitas', () => {
@@ -123,7 +148,7 @@ describe('Fluxo 8: Ciclo Diário de Expediente & Fechamento (DayRecapModal)', ()
     fireEvent.click(screen.getByText(/⏹ Encerrar Expediente/i));
 
     expect(screen.getByText('PREJUÍZO DIÁRIO')).toBeInTheDocument();
-    expect(screen.getAllByText(/-R\$[\s\u00A0]*1\.500,00/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/-[BR]\$[\s\u00A0]*1\.500,00/).length).toBeGreaterThanOrEqual(1);
   });
 
   it('deve avançar o dia, resetar contadores e retornar para planning ao clicar em Avançar Dia', () => {

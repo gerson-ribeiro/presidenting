@@ -1,8 +1,8 @@
 # 📋 Presidenting - Próximos Passos & Backlog de Desenvolvimento
 
-> **Data de Atualização:** 18/09/2026  
-> **Status Atual:** MVP Fase 1 Concluído + Gestão Predial & Reformas + Rotina Matinal/Chegada dos NPCs + Pagamento Diário CLT + Modal Interativo de Gestão de Funcionários.  
-> **Qualidade:** 42/42 testes automatizados passando (Vitest) • 0 erros de compilação TypeScript (`npm run build`).
+> **Data de Atualização:** 17/11/2026
+> **Status Atual:** MVP Fase 1 + Gestão Predial + Mercado/Bolsa/M&A + Jurídico TRT + Pesquisa de Clima + P&D/Patentes + Choques Macro + Áudio Chiptune + UX/Balanceamento 002 + Motor Social MVP.  
+> **Qualidade:** 21 suítes Vitest (`flow-1` a `flow-26`) • 29 testes visuais Playwright • 0 erros de lint (`oxlint`) • 0 erros de TypeScript (`npm run build`). Validações devem ser executadas sequencialmente para evitar contenção de recursos entre processos.
 
 ---
 
@@ -52,54 +52,37 @@
 ## 🚀 2. Próximos Passos Recomendados (Backlog para Próximas Sessões)
 
 ### 📌 Prioridade 1: Motor Social de Relacionamentos & Rede de Fofocas dos NPCs
-- [ ] **Afinidade Interpessoal**:
-  - Matriz de relacionamentos entre colaboradores (`amigo`, `rival`, `romance`, `neutro`).
-  - Funcionários sentados próximos ou que se encontram na copa influenciam o humor uns dos outros.
-- [ ] **Fofocas sobre a Diretoria / Presidente**:
+- [x] **Afinidade Interpessoal (MVP):**
+  - Matriz simétrica de relacionamentos entre colaboradores (`amigo`, `rival`, `romance`, `neutro`) com `relationshipScores` (`[-100, 100]`) e influência horária na copa (`socialEngine.ts`).
+  - Eventos sociais jogáveis integrados ao `OfficeEventModal` (`evento_conflito_cafeteira`, `evento_almoco_desaparecido`, `evento_fofoca_promocao`).
+- [ ] **Fofocas sobre a Diretoria / Presidente & Panelinhas (Fase 2):**
   - Colaboradores com traço alto de `drama` espalham boatos sobre decisões da empresa, atrasos de pagamento ou favoritismo em promoções.
   - Formação de "panelinhas" que afetam a moral do departamento.
-- [ ] **Eventos de Copa e Conflitos**:
-  - Mini-eventos procedurais: alguém furtou o almoço na geladeira, discussão na máquina de café, romance proibido na firma.
 
-### 📌 Prioridade 2: Departamento Jurídico & Juiz IA (Reclamatórias Trabalhistas)
-- [ ] **Gatilhos de Processo Trabalhista**:
-  - Funcionários demitidos sem justa causa com moral baixa ou funcionários submetidos a condições precárias (sujeira extrema, falta de ar-condicionado, excesso de advertências) ajuízam ações na Justiça do Trabalho.
-- [ ] **Tribunal & Juiz IA Procedural**:
-  - Simulação de audiência trabalhista com o Juiz IA analisando as provas da empresa vs. relato do colaborador.
-  - Atribuição de advogado do departamento jurídico da empresa para preparar a contestação.
-  - Decisões judiciais: acordo homologado, improcedência da ação ou condenação em indenizações pesadas / reintegração com estabilidade.
+### 📌 Prioridade 2: Departamento Jurídico & Juiz IA (Reclamatórias Trabalhistas) — ✅ Entregue (`flow-21`)
+- [x] **Gatilhos de Processo Trabalhista & Audiência TRT (`CourtHearingModal`):**
+  - Ajuizamento de ações trabalhistas, escolha de advogado e simulação de audiência com Juiz IA, propostas de acordo e sentença.
 
-### 📌 Prioridade 3: Gestão de Frota Corporativa & Logística
-- [ ] **Aquisição de Veículos**:
-  - Compra de carros populares / furgões para a equipe de vendas e logística (melhorando alcance da Loja Física).
-  - Carro executivo oficial para o Presidente (aumentando prestígio e moral executivo).
-- [ ] **Custos Automotivos**:
-  - Combustível mensal, seguro veicular, manutenção mecânica e IPVA.
-  - Incidentes com a frota (multas de trânsito, acidentes leves).
+### 📌 Prioridade 3: Expansão Multi-Unidade (Criação de Novas Filiais) & Frota Corporativa
+- [ ] **Criação de Novas Filiais:**
+  - Abertura de filiais regionais com gestão de imóveis, contratação de gerentes locais e consolidação financeira.
+- [ ] **Aquisição de Veículos & Custos Automotivos:**
+  - Compra de carros populares / furgões para vendas e logística, carro executivo para o Presidente, combustível, seguro e IPVA.
 
 ### 📌 Prioridade 4: Mercado Financeiro, Investidores & Abertura de Capital
-- [ ] **Rodadas de Captação**:
-  - Pitch de negócios para investidores-anjo e fundos de venture capital em troca de participação societária (equity).
-- [ ] **Bolsa de Valores & IPO**:
-  - Abertura de capital da empresa no mercado acionário após atingir patamares de faturamento.
-  - Flutuação do valor das ações com base no lucro trimestral e reputação corporativa.
-- [ ] **Investimento em Empresas Concorrentes**:
-  - Comprar fatias de empresas rivais para receber dividendos ou realizar aquisições hostis.
+- [x] **Bolsa de Valores, Ações de Concorrentes & M&A (`flow-15`, `flow-24`):**
+  - Negociação de ações na B3-Pixel, Gazeta dos Negócios, takeover hostil e fusões.
+- [ ] **Rodadas de Captação & IPO Próprio:**
+  - Pitch de negócios para investidores-anjo/VC em troca de equity e abertura de capital (IPO) da própria empresa.
 
-### 📌 Prioridade 5: Fisco, Tributação & Auditorias da Receita Federal
-- [ ] **Regimes Tributários**:
-  - Simples Nacional, Lucro Presumido e Lucro Real com regras simplificadas de impostos corporativos.
-- [ ] **Eventos de Malha Fina & Fiscalização**:
-  - Risco de autuação fiscal por sonegação ou erros contábeis sem um departamento Financeiro estruturado.
+### 📌 Prioridade 5: Fisco, Tributação & Choques Macroeconômicos
+- [x] **Choques Macroeconômicos (`flow-25`):**
+  - Eventos macroeconômicos com impacto em insumos, demanda e crédito.
+- [ ] **Regimes Tributários & Malha Fina:**
+  - Simples Nacional, Lucro Presumido e Lucro Real com fiscalizações da Receita Federal.
 
-### 📌 Prioridade 6: Áudio Retrô Chiptune & Imersão Sonora
-- [ ] Trilha sonora temática corporativa em 8-bit / 16-bit com variações de tempo (música animada no horário comercial, música calma na fase de planejamento).
-- [ ] Efeitos sonoros chiptune para:
-  - Carimbo de admissão/demissão.
-  - Toque de telefone fixo corporativo.
-  - Moedas e som de caixa registradora ao fechar vendas.
-  - Clique de teclado e impressora matricial.
-  - Porta do elevador abrindo para a chegada matinal dos funcionários.
+### 📌 Prioridade 6: Áudio Retrô Chiptune & Imersão Sonora — ✅ Entregue (`flow-26`)
+- [x] Trilha sonora temática corporativa em 8-bit (`soundEngine.ts`) com controles de Mudo/SFX/BGM e efeitos sonoros chiptune.
 
 ---
 
@@ -109,7 +92,7 @@
 # Entrar no diretório do projeto
 cd /home/gerson/sources/personal/presidenting
 
-# Executar suite completa de testes automatizados (42 testes)
+# Executar suite completa de testes automatizados (114 testes)
 npm test
 
 # Executar build de produção para checagem estrita de tipos

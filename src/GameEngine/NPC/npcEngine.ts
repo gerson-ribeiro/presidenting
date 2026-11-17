@@ -56,6 +56,16 @@ const thoughtsByStatus: Record<EmployeeStatus, string[]> = {
   incident: [
     'Ops! A cadeira/computador quebrou durante o uso!',
   ],
+  late: [
+    'Chegando com mais de 1 hora de atraso... Perdi a vontade de pontualidade nesse setor.',
+    'Preso(a) no trânsito/metrô... total desmotivação para chegar cedo.',
+    'Atrasado(a) para o expediente. Nem me importo mais com bronca.',
+  ],
+  absent: [
+    'Mandei atestado médico hoje. Sem condições psicológicas de pisar naquela empresa.',
+    'Ausente por motivo de saúde/estresse severo (Atestado Médico protocolado).',
+    'Faltou ao trabalho hoje. Clima insuportável no setor.',
+  ],
 };
 
 const getRandomThought = (status: EmployeeStatus): string => {
@@ -72,6 +82,25 @@ export const processHourlyNPCs = (dispatch: AppDispatch, state: RootState) => {
   }
 
   employee.employees.forEach((emp: Employee) => {
+    // Se o colaborador está ausente com atestado médico
+    if (emp.status === 'absent') {
+      return;
+    }
+
+    // Se o colaborador está atrasado no expediente
+    if (emp.status === 'late') {
+      if (hour >= 10) {
+        dispatch(
+          updateEmployeeStatus({
+            employeeId: emp.id,
+            status: 'working',
+            thought: 'Cheguei atrasado(a) no setor... Pelo menos bati o ponto.',
+          })
+        );
+      }
+      return;
+    }
+
     // Se não tem mesa e precisa, fica desmotivado
     if (emp.needsWorkstation && !emp.workstationId) {
       dispatch(updateEmployeeMorale({ employeeId: emp.id, delta: -5 }));
@@ -99,8 +128,33 @@ export const processHourlyNPCs = (dispatch: AppDispatch, state: RootState) => {
       return;
     }
 
-    // Rolar probabilidade de transição de estado da IA
+    // Reclamação ou elogio ao PC/Notebook e Sistema Operacional
     const roll = Math.random() * 100;
+    if (roll < 6 && workstation) {
+      let pcThought = '';
+      if (workstation.ramGb && workstation.ramGb <= 4) {
+        pcThought = workstation.os === 'Linux'
+          ? 'Esse PC com 4GB e Linux vive engasgando com as planilhas... bem que podiam fazer um upgrade!'
+          : 'Com só 4GB de RAM, abrir 3 abas já faz o computador travar tudo!';
+      } else if (workstation.os === 'Linux') {
+        pcThought = 'Ainda me batendo com esse Linux... sinto falta dos atalhos que uso no Windows.';
+      } else if (workstation.computerType === 'notebook') {
+        pcThought = 'Esse notebook esquenta um pouco, mas a praticidade de mobilidade compensa.';
+      } else if (workstation.ramGb && workstation.ramGb >= 16) {
+        pcThought = 'Essa máquina veloz com 16GB é uma maravilha, não trava por nada!';
+      }
+
+      if (pcThought) {
+        dispatch(
+          updateEmployeeStatus({
+            employeeId: emp.id,
+            status: workstation.ramGb && workstation.ramGb <= 4 ? 'slacking' : 'working',
+            thought: pcThought,
+          })
+        );
+        return;
+      }
+    }
 
     // 1. Incidente / Quebra de mobília (baseado na iniciativa e drama)
     if (roll < 1.5 && workstation && !workstation.isBroken) {
