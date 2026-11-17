@@ -47,23 +47,53 @@ const isSocialLoopBlocked = (state: RootState): boolean => {
   );
 };
 
-const selectFirstEligiblePair = (employees: Employee[]): [Employee, Employee] | null => {
+const getHqEligibleEmployees = (state: RootState): Employee[] => {
+  const excludedIds = new Set<string>();
+  (state.company.branches ?? []).forEach((b) => {
+    if (b.managerEmployeeId) excludedIds.add(b.managerEmployeeId);
+  });
+  (state.market?.activeConsulting ?? []).forEach((c) => {
+    if (c.assignedEmployeeId) excludedIds.add(c.assignedEmployeeId);
+  });
+  return state.employee.employees.filter((emp) => !excludedIds.has(emp.id));
+};
+
+const selectSocialPair = (
+  employees: Employee[],
+  random: () => number,
+  requireNonNeutral: boolean
+): [Employee, Employee] | null => {
   if (employees.length < 2) return null;
   const sorted = [...employees].sort((a, b) => a.id.localeCompare(b.id));
-  return [sorted[0], sorted[1]];
+  const pairs: Array<[Employee, Employee]> = [];
+
+  for (let i = 0; i < sorted.length; i++) {
+    for (let j = i + 1; j < sorted.length; j++) {
+      const a = sorted[i];
+      const b = sorted[j];
+      const kind: RelationshipKind = a.relationshipIds?.[b.id] ?? 'neutro';
+      if (!requireNonNeutral || kind !== 'neutro') {
+        pairs.push([a, b]);
+      }
+    }
+  }
+
+  if (pairs.length === 0) return null;
+  const idx = Math.floor(random() * pairs.length) % pairs.length;
+  return pairs[idx];
 };
 
 export const processHourlySocial = (
   dispatch: AppDispatch,
   state: RootState,
-  _random: () => number = Math.random
+  random: () => number = Math.random
 ): void => {
   if (isSocialLoopBlocked(state)) return;
 
-  const socializing = state.employee.employees.filter(
+  const socializing = getHqEligibleEmployees(state).filter(
     (emp) => emp.status === 'coffee' || emp.status === 'gossiping'
   );
-  const pair = selectFirstEligiblePair(socializing);
+  const pair = selectSocialPair(socializing, random, true);
   if (!pair) return;
 
   const [actor, target] = pair;
@@ -91,7 +121,7 @@ export const checkSocialEvents = (
 ): void => {
   if (isSocialLoopBlocked(state)) return;
 
-  const { game, employee } = state;
+  const { game } = state;
   const currentDay = game.time.day;
   const currentHour = game.time.hour;
 
@@ -100,7 +130,7 @@ export const checkSocialEvents = (
     return;
   }
 
-  const activeEmployees = employee.employees.filter((emp) => emp.status !== 'absent');
+  const activeEmployees = getHqEligibleEmployees(state).filter((emp) => emp.status !== 'absent');
   if (activeEmployees.length < 2) return;
 
   if (random() > 0.25) return;
@@ -109,7 +139,8 @@ export const checkSocialEvents = (
     (emp) => emp.status === 'coffee' || emp.status === 'gossiping'
   );
   const pair =
-    selectFirstEligiblePair(socializing) ?? selectFirstEligiblePair(activeEmployees);
+    selectSocialPair(socializing, random, false) ??
+    selectSocialPair(activeEmployees, random, false);
   if (!pair || OFFICE_SOCIAL_EVENTS_CATALOG.length === 0) return;
 
   const [actor, target] = pair;

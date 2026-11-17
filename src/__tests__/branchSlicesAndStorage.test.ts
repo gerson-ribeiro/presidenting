@@ -218,4 +218,22 @@ describe('Feature 003: Redux Slices, Selectors & GameStorage Retrocompatibilidad
     expect(selectBranchSalesDemandBonusPct(state)).toBe(8);
     expect(selectEmployeeManagedBranchMap(state)['emp-1'].id).toBe('b-1');
   });
+
+  it('previne loop infinito em addXP quando xpToNextLevel <= 0 e sanitiza __proto__ no GameStorage', () => {
+    const store = createTestStore();
+    const baseCompany = store.getState().company;
+    const loaded = companyReducer(
+      undefined,
+      loadCompanyState({ ...baseCompany, xp: 10, xpToNextLevel: 0 })
+    );
+    expect(loaded.xpToNextLevel).toBeGreaterThanOrEqual(1);
+
+    localStorage.setItem(
+      'presidenting_savegame_v1',
+      '{"version":1,"savedAt":"2026-09-25T10:00:00Z","game":{},"company":{"products":[],"__proto__":{"polluted":true}},"finance":{},"employees":{"employees":[],"candidates":[],"lawsuits":[]}}'
+    );
+    const save = GameStorage.load();
+    expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
+    expect(Object.prototype.hasOwnProperty.call(save?.company ?? {}, '__proto__')).toBe(false);
+  });
 });

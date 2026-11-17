@@ -124,13 +124,13 @@ export const useGameLoop = () => {
       }
 
       processHourlyEconomy(dispatch, currentState);
-      processHourlyDelegation(dispatch, currentState);
-      processHourlyNPCs(dispatch, currentState);
-      processHourlySocial(dispatch, currentState);
+      processHourlyDelegation(dispatch, store.getState());
+      processHourlyNPCs(dispatch, store.getState());
+      processHourlySocial(dispatch, store.getState());
       checkUrgentAlerts();
-      checkProceduralDialogues(dispatch, currentState);
-      checkOfficeChaoticEvents(dispatch, currentState);
-      checkSocialEvents(dispatch, currentState);
+      checkProceduralDialogues(dispatch, store.getState());
+      checkOfficeChaoticEvents(dispatch, store.getState());
+      checkSocialEvents(dispatch, store.getState());
       dispatch(tickHour());
     }, delay);
 

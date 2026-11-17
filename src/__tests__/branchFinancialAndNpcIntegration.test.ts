@@ -127,7 +127,7 @@ describe('Feature 003: Integração Financeira & NPC de Filiais', () => {
     const mgr = createLeader({ id: 'emp-mgr', morale: 80, workstationId: null });
     store.dispatch(setInitialEmployees([mgr]));
     store.dispatch(openBranch(createBranch({ id: 'b-managed', regionId: 'campinas_sp', managerEmployeeId: 'emp-mgr' })));
-    store.dispatch(openBranch(createBranch({ id: 'b-chaos', regionId: 'rio_de_janeiro_rj', city: 'Rio de Janeiro', state: 'RJ', chaosLevel: 55, managerEmployeeId: null })));
+    store.dispatch(openBranch(createBranch({ id: 'b-chaos', regionId: 'rio_de_janeiro_rj', name: 'Filial Rio de Janeiro', city: 'Rio de Janeiro', state: 'RJ', chaosLevel: 55, managerEmployeeId: null })));
 
     // NPC engine não deve penalizar moral do gerente por falta de mesa na Sede
     processHourlyNPCs(store.dispatch, store.getState());
@@ -143,6 +143,6 @@ describe('Feature 003: Integração Financeira & NPC de Filiais', () => {
     processEndOfDayBranches(store.dispatch, store.getState(), () => 0);
     const chaosBranch = store.getState().company.branches.find((b) => b.id === 'b-chaos')!;
     expect(chaosBranch.lastDayExpense).toBeGreaterThan(chaosBranch.dailyFixedCost);
-    expect(store.getState().game.notifications.some((n) => n.title.includes('Caos na Filial Campinas') || n.title.includes('Caos'))).toBe(true);
+    expect(store.getState().game.notifications.some((n) => n.title.includes('Caos na Filial Rio de Janeiro'))).toBe(true);
   });
 });

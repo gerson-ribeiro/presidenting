@@ -370,5 +370,72 @@ describe('Fluxo 21: Processos Trabalhistas CLT, Juiz IA & Audiência Interativa 
       fireEvent.click(btnSustain);
       expect(onSelectDefense).toHaveBeenCalledWith('lawsuit-1', expect.objectContaining({ id: 'arg_documental' }));
     });
+
+    it('sincroniza offerAmount ao abrir após montagem com lawsuit null e renderiza fase verdict', () => {
+      const onProposeSettlement = vi.fn();
+      const onExecuteVerdict = vi.fn();
+
+      const { rerender } = render(
+        <CourtHearingModal
+          isOpen={false}
+          onClose={vi.fn()}
+          hearing={null}
+          lawsuit={null}
+          cash={30000}
+          onProposeSettlement={onProposeSettlement}
+          onRejectSettlementAndGoToDefense={vi.fn()}
+          onSelectDefenseArgument={vi.fn()}
+          onExecuteVerdict={onExecuteVerdict}
+        />
+      );
+
+      rerender(
+        <CourtHearingModal
+          isOpen={true}
+          onClose={vi.fn()}
+          hearing={mockHearing}
+          lawsuit={mockLawsuit}
+          cash={30000}
+          onProposeSettlement={onProposeSettlement}
+          onRejectSettlementAndGoToDefense={vi.fn()}
+          onSelectDefenseArgument={vi.fn()}
+          onExecuteVerdict={onExecuteVerdict}
+        />
+      );
+
+      const settleBtn = screen.getByRole('button', { name: /Oferecer Acordo/i });
+      fireEvent.click(settleBtn);
+      expect(onProposeSettlement).toHaveBeenCalledWith('lawsuit-1', expect.any(Number));
+      expect(onProposeSettlement.mock.calls[0][1]).toBeGreaterThan(0);
+
+      rerender(
+        <CourtHearingModal
+          isOpen={true}
+          onClose={vi.fn()}
+          hearing={{
+            ...mockHearing,
+            phase: 'verdict',
+            judgeDialog: 'Condenação parcial em verbas rescisórias.',
+          }}
+          lawsuit={{
+            ...mockLawsuit,
+            verdict: {
+              verdictType: 'procedente_parcial',
+              indemnificationPaid: 4500,
+              reinstated: false,
+              judgeNotes: 'Condenação parcial em verbas rescisórias.',
+            },
+          }}
+          cash={30000}
+          onProposeSettlement={onProposeSettlement}
+          onRejectSettlementAndGoToDefense={vi.fn()}
+          onSelectDefenseArgument={vi.fn()}
+          onExecuteVerdict={onExecuteVerdict}
+        />
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /Cumprir Sentença/i }));
+      expect(onExecuteVerdict).toHaveBeenCalledWith('lawsuit-1');
+    });
   });
 });

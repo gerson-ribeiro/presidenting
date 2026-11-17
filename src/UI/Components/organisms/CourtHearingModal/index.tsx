@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   HearingContainer,
   CourtBench,
@@ -62,6 +62,13 @@ export const CourtHearingModal: React.FC<CourtHearingModalProps> = ({
     lawsuit ? Math.round(lawsuit.claimedAmount * (claimInfo.baseSettlementRatio || 0.5)) : 0
   );
   const [selectedArgumentId, setSelectedArgumentId] = useState<string>('arg_documental');
+
+  useEffect(() => {
+    if (isOpen && lawsuit) {
+      setOfferAmount(Math.round(lawsuit.claimedAmount * (claimInfo.baseSettlementRatio || 0.5)));
+      setSelectedArgumentId('arg_documental');
+    }
+  }, [isOpen, lawsuit?.id, lawsuit?.claimedAmount, claimInfo.baseSettlementRatio]);
 
   if (!isOpen || !hearing || !lawsuit) return null;
 
@@ -196,7 +203,7 @@ export const CourtHearingModal: React.FC<CourtHearingModalProps> = ({
               <div className="flex justify-between items-center text-xs font-mono">
                 <span className="text-slate-400">Proposta de Acordo:</span>
                 <span className="text-amber-400 font-bold text-xs">
-                  {formatCurrency(offerAmount)} ({Math.round((offerAmount / lawsuit.claimedAmount) * 100)}% do pedido)
+                  {formatCurrency(offerAmount)} ({lawsuit.claimedAmount > 0 ? Math.round((offerAmount / lawsuit.claimedAmount) * 100) : 0}% do pedido)
                 </span>
               </div>
               <input

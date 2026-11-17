@@ -1306,52 +1306,63 @@ export const useCompanyScreen = () => {
       const activeEvt = game.activeOfficeEvent;
       if (!activeEvt) return;
 
+      const currentEmployees = reduxStore.getState().employee.employees;
+      let isSocialValid = true;
+      let actorExists = false;
+      let targetExists = false;
+
+      if (activeEvt.socialContext) {
+        const { actorEmployeeId, targetEmployeeId } = activeEvt.socialContext;
+        actorExists = currentEmployees.some((e) => e.id === actorEmployeeId);
+        targetExists = targetEmployeeId
+          ? currentEmployees.some((e) => e.id === targetEmployeeId)
+          : false;
+        isSocialValid = actorExists && (!targetEmployeeId || targetExists);
+      }
+
       soundEngine.play('bip_click');
 
-      // 1. Custos ou Receitas em BoletoCoins
-      if (choice.cost && choice.cost > 0) {
-        dispatch(
-          addExpense({
-            amount: choice.cost,
-            category: 'outros',
-            description: `Dilema: ${activeEvt.title} (${choice.title})`,
-            day: game.time.day,
-            month: game.time.month,
-          })
-        );
-      } else if (choice.effects.cashDelta) {
-        if (choice.effects.cashDelta < 0) {
+      if (!activeEvt.socialContext || isSocialValid) {
+        // 1. Custos ou Receitas em BoletoCoins
+        if (choice.cost && choice.cost > 0) {
           dispatch(
             addExpense({
-              amount: Math.abs(choice.effects.cashDelta),
+              amount: choice.cost,
               category: 'outros',
               description: `Dilema: ${activeEvt.title} (${choice.title})`,
               day: game.time.day,
               month: game.time.month,
             })
           );
-        } else if (choice.effects.cashDelta > 0) {
-          dispatch(
-            addRevenue({
-              amount: choice.effects.cashDelta,
-              category: 'outros',
-              description: `Dilema: ${activeEvt.title} (${choice.title})`,
-              day: game.time.day,
-              month: game.time.month,
-            })
-          );
+        } else if (choice.effects.cashDelta) {
+          if (choice.effects.cashDelta < 0) {
+            dispatch(
+              addExpense({
+                amount: Math.abs(choice.effects.cashDelta),
+                category: 'outros',
+                description: `Dilema: ${activeEvt.title} (${choice.title})`,
+                day: game.time.day,
+                month: game.time.month,
+              })
+            );
+          } else if (choice.effects.cashDelta > 0) {
+            dispatch(
+              addRevenue({
+                amount: choice.effects.cashDelta,
+                category: 'outros',
+                description: `Dilema: ${activeEvt.title} (${choice.title})`,
+                day: game.time.day,
+                month: game.time.month,
+              })
+            );
+          }
         }
       }
 
       // 2. Efeitos direcionados (evento social) ou gerais na equipe
       if (activeEvt.socialContext) {
         const { actorEmployeeId, targetEmployeeId } = activeEvt.socialContext;
-        const actorExists = employee.employees.some((e) => e.id === actorEmployeeId);
-        const targetExists = targetEmployeeId
-          ? employee.employees.some((e) => e.id === targetEmployeeId)
-          : false;
-
-        if (actorExists && (!targetEmployeeId || targetExists)) {
+        if (isSocialValid) {
           dispatch(
             applySocialEventEffects({
               actorEmployeeId,
@@ -1413,7 +1424,7 @@ export const useCompanyScreen = () => {
         })
       );
     },
-    [dispatch, game.activeOfficeEvent, game.time]
+    [dispatch, reduxStore, game.activeOfficeEvent, game.time]
   );
 
   // Handler de Resolução de Alertas Urgentes
@@ -1786,6 +1797,23 @@ export const useCompanyScreen = () => {
   }, [game.time, market.competitors, dispatch, persistGame]);
 
   const handleSignConsultingContract = useCallback((companyId: string, employeeId: string, employeeName: string) => {
+    const current = reduxStore.getState();
+    const isBranchManager = (current.company.branches || []).some(
+      (b) => b.managerEmployeeId === employeeId
+    );
+    if (isBranchManager) {
+      soundEngine.play('error_buzzer');
+      dispatch(
+        addNotification({
+          time: { day: game.time.day, hour: game.time.hour },
+          title: 'Alocação Bloqueada',
+          message: `${employeeName} já está gerenciando uma filial regional e não pode atuar em consultoria externa simultaneamente.`,
+          type: 'danger',
+        })
+      );
+      return;
+    }
+
     const comp = market.competitors.find((c) => c.id === companyId);
     if (!comp || !comp.consultingDemand) return;
 
@@ -1808,7 +1836,7 @@ export const useCompanyScreen = () => {
       })
     );
     persistGame();
-  }, [market.competitors, game.time, dispatch, persistGame]);
+  }, [market.competitors, game.time, dispatch, reduxStore, persistGame]);
 
   const handleCancelConsultingContract = useCallback((contractId: string) => {
     dispatch(cancelConsultingContract({ contractId }));
@@ -2014,7 +2042,7 @@ export const useCompanyScreen = () => {
       })
     );
     persistGame();
-  }, [market.competitors, game.time, dispatch, persistGame]);
+  }, [market.competitors, game.time, dispatch, reduxStore, persistGame]);
 
   const handleMergeCompetitor = useCallback((companyId: string) => {
     const comp = market.competitors.find((c) => c.id === companyId);
@@ -2032,7 +2060,7 @@ export const useCompanyScreen = () => {
       })
     );
     persistGame();
-  }, [market.competitors, game.time, dispatch, persistGame]);
+  }, [market.competitors, game.time, dispatch, reduxStore, persistGame]);
 
   const handleLiquidateCompetitor = useCallback((companyId: string) => {
     const comp = market.competitors.find((c) => c.id === companyId);
@@ -2062,7 +2090,7 @@ export const useCompanyScreen = () => {
       })
     );
     persistGame();
-  }, [market.competitors, game.time, dispatch, persistGame]);
+  }, [market.competitors, game.time, dispatch, reduxStore, persistGame]);
 
   const handleBuyEspionageReport = useCallback((companyId: string) => {
     const comp = market.competitors.find((c) => c.id === companyId);

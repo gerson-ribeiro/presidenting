@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useStore } from 'react-redux';
 import { useAppDispatch, useAppSelector } from '@/Core/Hooks/useRedux';
+import type { RootState } from '@/Core/Redux/store';
 import {
   addXP,
   assignBranchManager,
@@ -36,10 +38,10 @@ import type { BranchOffice, BranchOperationalFocus } from '@/Shared/Types';
 
 export const useBranchManagement = (persistGame: () => void) => {
   const dispatch = useAppDispatch();
+  const reduxStore = useStore<RootState>();
   const [officeUnitView, setOfficeUnitView] = useState<'hq' | 'branches'>('hq');
 
   const company = useAppSelector((state) => state.company);
-  const finance = useAppSelector((state) => state.finance);
   const employee = useAppSelector((state) => state.employee);
   const game = useAppSelector((state) => state.game);
   const market = useAppSelector((state) => state.market);
@@ -153,10 +155,11 @@ export const useBranchManagement = (persistGame: () => void) => {
 
   const handleOpenBranch = useCallback(
     (regionId: string, focus: BranchOperationalFocus, managerEmployeeId: string | null) => {
+      const current = reduxStore.getState();
       const validation = canOpenBranch({
-        companyLevel: company.level,
-        cash: finance.cash,
-        existingBranches: branches,
+        companyLevel: current.company.level,
+        cash: current.finance.cash,
+        existingBranches: current.company.branches || [],
         regionId,
       });
 
@@ -247,9 +250,7 @@ export const useBranchManagement = (persistGame: () => void) => {
       persistGame();
     },
     [
-      company.level,
-      finance.cash,
-      branches,
+      reduxStore,
       employee.employees,
       activeConsultingEmployeeIds,
       releaseEmployeeHqDesk,
@@ -270,7 +271,8 @@ export const useBranchManagement = (persistGame: () => void) => {
 
   const handleCloseBranch = useCallback(
     (branchId: string) => {
-      const branch = branches.find((b) => b.id === branchId);
+      const current = reduxStore.getState();
+      const branch = (current.company.branches || []).find((b) => b.id === branchId);
       if (!branch) return;
 
       const penalty = calculateBranchClosurePenalty(branch);
@@ -300,7 +302,7 @@ export const useBranchManagement = (persistGame: () => void) => {
       );
       persistGame();
     },
-    [branches, dispatch, game.time, recallEmployeeToHqDesk, persistGame]
+    [reduxStore, dispatch, game.time, recallEmployeeToHqDesk, persistGame]
   );
 
   return {

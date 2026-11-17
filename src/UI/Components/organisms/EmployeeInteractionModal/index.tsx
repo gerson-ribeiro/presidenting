@@ -96,7 +96,10 @@ export const EmployeeInteractionModal: React.FC<EmployeeInteractionModalProps> =
 
   useEffect(() => {
     setSelectedTargetRole(firstEligibleRole);
-  }, [employee?.id, employee?.role, firstEligibleRole]);
+    setActiveTab('visao_geral');
+    setIsCynicalMode(false);
+    setIsPromotionSelectorOpen(false);
+  }, [employee?.id, employee?.role, firstEligibleRole, isOpen]);
 
   if (!employee) return null;
 

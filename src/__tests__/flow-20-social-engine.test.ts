@@ -447,4 +447,35 @@ describe('Fluxo 20: Motor social', () => {
     expect(afterHire.employees[1].relationshipIds['emp-1']).toBe('neutro');
     expect(afterHire.employees[1].relationshipScores?.['emp-1']).toBe(0);
   });
+
+  it('processHourlySocial ignora pares neutros/gerentes de filial e aplica efeitos de rivalidade', () => {
+    const empA = createEmployee('emp-a', 'Alice', { status: 'coffee', morale: 50 });
+    const empB = createEmployee('emp-b', 'Beto', { status: 'coffee', morale: 50 });
+    const empC = createEmployee('emp-c', 'Caio', {
+      status: 'coffee',
+      morale: 60,
+      relationshipIds: { 'emp-d': 'rival' },
+      relationshipScores: { 'emp-d': -40 },
+    });
+    const empD = createEmployee('emp-d', 'Duda', {
+      status: 'gossiping',
+      morale: 60,
+      relationshipIds: { 'emp-c': 'rival' },
+      relationshipScores: { 'emp-c': -40 },
+    });
+
+    const store = createTestStore();
+    store.dispatch(setInitialEmployees([empA, empB, empC, empD]));
+
+    const workingState = {
+      ...store.getState(),
+      game: { ...store.getState().game, speed: 1 as const, dayPhase: 'working' as const },
+    };
+    processHourlySocial(store.dispatch, workingState, () => 0);
+
+    // Par neutro emp-a/emp-b não bloqueia par rival emp-c/emp-d
+    const updated = store.getState().employee.employees;
+    expect(updated.find((e) => e.id === 'emp-c')?.morale).toBe(57);
+    expect(updated.find((e) => e.id === 'emp-d')?.morale).toBe(57);
+  });
 });

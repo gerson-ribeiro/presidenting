@@ -139,6 +139,8 @@ const updateRelationshipPair = (
   scoreDelta = 0,
   relationshipKind?: RelationshipKind,
 ): void => {
+  employee.relationshipIds ??= {};
+  otherEmployee.relationshipIds ??= {};
   const currentScore = employee.relationshipScores?.[otherEmployee.id]
     ?? otherEmployee.relationshipScores?.[employee.id]
     ?? 0;

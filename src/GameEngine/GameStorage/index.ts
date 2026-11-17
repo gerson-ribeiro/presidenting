@@ -10,19 +10,38 @@ export interface GameSaveState {
   market?: unknown;
 }
 
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+const sanitizeJsonValue = (val: unknown): unknown => {
+  if (Array.isArray(val)) {
+    return val.map(sanitizeJsonValue);
+  }
+  if (val && typeof val === 'object') {
+    const clean: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      if (!FORBIDDEN_KEYS.has(k)) {
+        clean[k] = sanitizeJsonValue(v);
+      }
+    }
+    return clean;
+  }
+  return val;
+};
+
 export const migrateSaveState = (raw: GameSaveState): GameSaveState => {
+  const sanitized = sanitizeJsonValue(raw) as GameSaveState;
   const companyObj =
-    raw.company && typeof raw.company === 'object'
-      ? (raw.company as Record<string, unknown>)
+    sanitized.company && typeof sanitized.company === 'object' && !Array.isArray(sanitized.company)
+      ? (sanitized.company as Record<string, unknown>)
       : {};
 
   const isFullCompanyState = 'products' in companyObj || 'officeBuilding' in companyObj;
   if (!isFullCompanyState) {
-    return raw;
+    return sanitized;
   }
 
   return {
-    ...raw,
+    ...sanitized,
     company: {
       ...companyObj,
       branches: Array.isArray(companyObj.branches) ? companyObj.branches : [],
@@ -56,8 +75,11 @@ export const GameStorage = {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
-      const parsed = JSON.parse(raw) as GameSaveState;
-      return migrateSaveState(parsed);
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return null;
+      }
+      return migrateSaveState(parsed as GameSaveState);
     } catch (e) {
       console.error('Falha ao carregar o jogo do GameStorage:', e);
       return null;

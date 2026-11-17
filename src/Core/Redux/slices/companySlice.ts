@@ -241,6 +241,24 @@ const initialState: CompanyState = {
   branches: [],
 };
 
+const applyXpAndLevelUp = (state: CompanyState, rawXp: number): void => {
+  if (!Number.isFinite(rawXp) || rawXp <= 0) return;
+  const hasPenthouse = state.president.personalAssets?.includes('asset_cobertura_luxo');
+  const bonusMultiplier = hasPenthouse ? 1.3 : 1.0;
+  state.xp += Math.round(rawXp * bonusMultiplier);
+  if (!Number.isFinite(state.xpToNextLevel) || state.xpToNextLevel < 1) {
+    state.xpToNextLevel = 1000;
+  }
+  let guard = 0;
+  while (state.xp >= state.xpToNextLevel && guard < 100) {
+    state.xp -= state.xpToNextLevel;
+    state.level += 1;
+    state.xpToNextLevel = Math.max(1, Math.round(state.xpToNextLevel * 1.5));
+    state.presidentSkillPoints += 1;
+    guard += 1;
+  }
+};
+
 export const companySlice = createSlice({
   name: 'company',
   initialState,
@@ -309,15 +327,7 @@ export const companySlice = createSlice({
       state.president.mood = action.payload;
     },
     addXP: (state, action: PayloadAction<number>) => {
-      const hasPenthouse = state.president.personalAssets?.includes('asset_cobertura_luxo');
-      const bonusMultiplier = hasPenthouse ? 1.3 : 1.0;
-      state.xp += Math.round(action.payload * bonusMultiplier);
-      while (state.xp >= state.xpToNextLevel) {
-        state.xp -= state.xpToNextLevel;
-        state.level += 1;
-        state.xpToNextLevel = Math.round(state.xpToNextLevel * 1.5);
-        state.presidentSkillPoints += 1;
-      }
+      applyXpAndLevelUp(state, action.payload);
     },
     buyWorkstation: (
       state,
@@ -567,15 +577,7 @@ export const companySlice = createSlice({
       const quest = state.quests.find((q) => q.id === action.payload.questId);
       if (quest && quest.isCompleted && !quest.claimed) {
         quest.claimed = true;
-        const hasPenthouse = state.president.personalAssets?.includes('asset_cobertura_luxo');
-        const bonusMultiplier = hasPenthouse ? 1.3 : 1.0;
-        state.xp += Math.round(quest.xpReward * bonusMultiplier);
-        while (state.xp >= state.xpToNextLevel) {
-          state.xp -= state.xpToNextLevel;
-          state.level += 1;
-          state.xpToNextLevel = Math.round(state.xpToNextLevel * 1.5);
-          state.presidentSkillPoints += 1;
-        }
+        applyXpAndLevelUp(state, quest.xpReward);
       }
     },
     updateQuestProgress: (
@@ -690,6 +692,10 @@ export const companySlice = createSlice({
           ...action.payload.president,
         },
         branches: Array.isArray(action.payload.branches) ? action.payload.branches : [],
+        xp: Number.isFinite(action.payload.xp) ? Math.max(0, action.payload.xp) : initialState.xp,
+        xpToNextLevel: Number.isFinite(action.payload.xpToNextLevel) && action.payload.xpToNextLevel >= 1
+          ? action.payload.xpToNextLevel
+          : initialState.xpToNextLevel,
       };
     },
     startPatentResearch: (state, action: PayloadAction<{ patentId: string }>) => {
