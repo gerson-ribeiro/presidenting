@@ -10,6 +10,26 @@ export interface GameSaveState {
   market?: unknown;
 }
 
+export const migrateSaveState = (raw: GameSaveState): GameSaveState => {
+  const companyObj =
+    raw.company && typeof raw.company === 'object'
+      ? (raw.company as Record<string, unknown>)
+      : {};
+
+  const isFullCompanyState = 'products' in companyObj || 'officeBuilding' in companyObj;
+  if (!isFullCompanyState) {
+    return raw;
+  }
+
+  return {
+    ...raw,
+    company: {
+      ...companyObj,
+      branches: Array.isArray(companyObj.branches) ? companyObj.branches : [],
+    },
+  };
+};
+
 export const GameStorage = {
   save(state: {
     game: unknown;
@@ -36,7 +56,8 @@ export const GameStorage = {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
-      return JSON.parse(raw) as GameSaveState;
+      const parsed = JSON.parse(raw) as GameSaveState;
+      return migrateSaveState(parsed);
     } catch (e) {
       console.error('Falha ao carregar o jogo do GameStorage:', e);
       return null;

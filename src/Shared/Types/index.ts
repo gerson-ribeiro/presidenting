@@ -131,6 +131,7 @@ export interface DayRecapData {
   notableEvent?: string;
   employeeRecords?: EmployeeDayRecord[];
   commercialInquiries?: CommercialInquiry[];
+  branchRecords?: BranchDayRecord[];
 }
 
 export interface GameTime {
@@ -805,5 +806,74 @@ export interface PatentTech {
   icon: string;
   status: PatentStatus;
   registeredAtDay?: number;
+}
+
+export type BranchOperationalFocus = 'producao' | 'vendas' | 'pd_suporte';
+
+export type BranchStatus = 'active' | 'crisis';
+
+export interface BranchRegionOption {
+  id: string;
+  city: string;
+  state: string;
+  nickname: string;
+  description: string;
+  humorousFlavor: string;
+  requiredCompanyLevel: number;
+  depositCost: number;
+  furnitureCost: number;
+  openingCost: number;
+  dailyFixedCost: number;
+  baseDailyRevenue: number;
+  suggestedFocus: BranchOperationalFocus;
+  focusMultipliers: Record<BranchOperationalFocus, number>;
+  moraleDecayModifier: number;
+  chaosGainModifier: number;
+  icon: string;
+}
+
+export interface BranchOffice {
+  id: string;
+  regionId: string;
+  name: string;
+  city: string;
+  state: string;
+  focus: BranchOperationalFocus;
+  managerEmployeeId: string | null;
+  health: number;
+  morale: number;
+  chaosLevel: number;
+  dailyFixedCost: number;
+  lastDayRevenue: number;
+  lastDayExpense: number;
+  lastDayProfit: number;
+  lastDayEfficiency: number;
+  daysOpen: number;
+  openedAtDay: number;
+  lastSettledDay: number;
+  status: BranchStatus;
+  lastIncidentSummary?: string;
+}
+
+export interface BranchDayRecord {
+  branchId: string;
+  branchName: string;
+  city: string;
+  state: string;
+  focus: BranchOperationalFocus;
+  managerName: string | null;
+  revenue: number;
+  fixedCost: number;
+  incidentCost: number;
+  netProfit: number;
+  efficiencyPct: number;
+  chaosLevel: number;
+  status: BranchStatus;
+  incidentSummary?: string;
+}
+
+export interface BranchActionValidation {
+  allowed: boolean;
+  reason?: string;
 }
 

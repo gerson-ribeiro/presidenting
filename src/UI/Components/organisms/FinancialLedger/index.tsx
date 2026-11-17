@@ -25,6 +25,7 @@ export interface FinancialLedgerProps {
   itSupportService?: ITSupportServiceType;
   itSupportOptionId?: string;
   taxRate?: number;
+  branchesDailyFixedCost?: number;
   onPayOffLoanChunk: () => void;
   onSetITSupportService?: (service: ITSupportServiceType) => void;
   onSelectITOption?: (optionId: string) => void;
@@ -41,6 +42,7 @@ export const FinancialLedger: React.FC<FinancialLedgerProps> = ({
   itSupportService = 'none',
   itSupportOptionId = 'it-bytefix',
   taxRate = 0.06,
+  branchesDailyFixedCost = 0,
   onPayOffLoanChunk,
   onSetITSupportService,
   onSelectITOption,
@@ -91,6 +93,11 @@ export const FinancialLedger: React.FC<FinancialLedgerProps> = ({
           </div>
           <span className="font-pixel text-base text-sky-400">{formatCurrency(monthlyRent)}/mês</span>
           <span className="font-retro text-xs text-slate-500">Debitado todo dia 01</span>
+          {branchesDailyFixedCost > 0 && (
+            <span className="font-retro text-xs text-amber-300 mt-0.5">
+              Filiais: {formatCurrency(branchesDailyFixedCost)}/dia
+            </span>
+          )}
         </SummaryBox>
 
         <SummaryBox>

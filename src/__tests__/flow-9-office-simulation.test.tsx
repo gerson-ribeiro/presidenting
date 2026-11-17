@@ -46,6 +46,7 @@ const mockCompany: CompanyState = {
   ],
   products: [],
   departments: { Geral: true, Producao: true, Vendas: true, RH: false, Financeiro: false, Juridico: false, TI: false },
+  branches: [],
   delegations: {
     Geral: { department: 'Geral', assignedLeaderId: null, activeDirectives: [] },
     Producao: { department: 'Producao', assignedLeaderId: null, activeDirectives: [] },

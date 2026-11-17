@@ -4,7 +4,8 @@ import { PixelButton } from '@/UI/Components/atom/PixelButton';
 import { PixelBadge } from '@/UI/Components/atom/PixelBadge';
 import { PixelAvatar } from '@/UI/Components/atom/PixelAvatar';
 import { PromotionRoleSelector } from '@/UI/Components/molecules/PromotionRoleSelector';
-import type { Employee, EmployeeDailyTask, DepartmentType, EmployeeDelegatedRole } from '@/Shared/Types';
+import type { BranchOffice, Employee, EmployeeDailyTask, DepartmentType, EmployeeDelegatedRole } from '@/Shared/Types';
+import { BRANCH_MANAGER_ELIGIBLE_ROLES } from '@/Shared/Constants/branchCatalog';
 import { formatCurrency, getRoleTitle, getStatusBadge } from '@/Shared/Utils/formatters';
 import {
   ModalContent,
@@ -47,6 +48,9 @@ export interface EmployeeInteractionModalProps {
   onGiveFeedback: (employeeId: string, type: 'praise' | 'reprimand' | 'coffee') => void;
   onPromote: (employeeId: string, targetRole?: Employee['role'], newSalary?: number) => void;
   onFire: (employeeId: string, type: 'justa_causa' | 'sem_justa_causa', reason: string) => void;
+  branches?: BranchOffice[];
+  managedBranch?: BranchOffice | null;
+  onAssignBranchManager?: (branchId: string, employeeId: string | null) => void;
 }
 
 export const EmployeeInteractionModal: React.FC<EmployeeInteractionModalProps> = ({
@@ -63,6 +67,9 @@ export const EmployeeInteractionModal: React.FC<EmployeeInteractionModalProps> =
   onGiveFeedback,
   onPromote,
   onFire,
+  branches = [],
+  managedBranch = null,
+  onAssignBranchManager,
 }) => {
   const [activeTab, setActiveTab] = useState<'visao_geral' | 'delegacoes' | 'tarefas' | 'feedbacks' | 'carreira'>('visao_geral');
   const [isCynicalMode, setIsCynicalMode] = useState<boolean>(false);
@@ -561,6 +568,59 @@ export const EmployeeInteractionModal: React.FC<EmployeeInteractionModalProps> =
         {/* Conteúdo Aba 4: Carreira & Lotação */}
         {activeTab === 'carreira' && (
           <div className="space-y-4">
+            {/* Lotação em Filial Regional (apenas líderes elegíveis) */}
+            {onAssignBranchManager && (branches.length > 0 || managedBranch) && (
+              <div className="bg-slate-900 border border-slate-800 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-pixel text-[11px] text-sky-300">
+                    🗺️ Lotação Regional (Filiais)
+                  </span>
+                  {managedBranch && (
+                    <PixelBadge variant="info">
+                      📍 {managedBranch.name} ({managedBranch.city})
+                    </PixelBadge>
+                  )}
+                </div>
+                {BRANCH_MANAGER_ELIGIBLE_ROLES.includes(employee.role) ? (
+                  <div className="flex flex-wrap gap-2 items-center">
+                    <select
+                      aria-label="Selecionar filial para lotação"
+                      className="bg-slate-950 text-slate-100 border border-slate-700 px-2 py-1 font-screen text-sm"
+                      value={managedBranch?.id || ''}
+                      onChange={(e) => {
+                        const targetBranchId = e.target.value;
+                        if (targetBranchId) {
+                          onAssignBranchManager(targetBranchId, employee.id);
+                        } else if (managedBranch) {
+                          onAssignBranchManager(managedBranch.id, null);
+                        }
+                      }}
+                    >
+                      <option value="">🏢 Lotado na Sede Principal</option>
+                      {branches.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          🗺️ Gerenciar {b.name} ({b.city}/{b.state})
+                        </option>
+                      ))}
+                    </select>
+                    {managedBranch && (
+                      <PixelButton
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => onAssignBranchManager(managedBranch.id, null)}
+                      >
+                        Recolher à Sede
+                      </PixelButton>
+                    )}
+                  </div>
+                ) : (
+                  <p className="font-screen text-xs text-slate-400">
+                    Apenas cargos de liderança (Coordenador a Vice-Presidente) podem gerenciar filiais.
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Transferir Departamento */}
             <div className={`p-3 space-y-2 border transition-all ${
               isCynicalMode

@@ -14,6 +14,7 @@ import type {
   DepartmentDelegation,
   DelegationDirective,
   WorkshiftSettings,
+  BranchOffice,
 } from '@/Shared/Types';
 import { EXPERIENCE_LABELS } from '@/Shared/Constants/candidatePool';
 import { EmployeeCard } from '@/UI/Components/molecules/EmployeeCard';
@@ -63,6 +64,7 @@ export interface StaffManagementProps {
   lastSurveyAverageRating?: number | null;
   onOpenSatisfactionSurvey?: () => void;
   initialTab?: 'equipe' | 'recrutamento' | 'lideranca' | 'clima' | 'expediente';
+  managedBranchMap?: Record<string, BranchOffice>;
 }
 
 export const StaffManagement: React.FC<StaffManagementProps> = ({
@@ -85,6 +87,7 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
   lastSurveyAverageRating,
   onOpenSatisfactionSurvey,
   initialTab,
+  managedBranchMap = {},
 }) => {
   // Aba padrão: 'recrutamento' se não houver colaboradores contratados, senão 'equipe'
   const [activeTab, setActiveTab] = useState<'equipe' | 'recrutamento' | 'lideranca' | 'clima' | 'expediente'>(
@@ -219,14 +222,18 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
             </div>
           ) : (
             <StaffGrid>
-              {employees.map((emp) => (
-                <EmployeeCard
-                  key={emp.id}
-                  employee={emp}
-                  selected={emp.id === selectedEmpId}
-                  onSelect={() => setSelectedEmpId(emp.id === selectedEmpId ? null : emp.id)}
-                />
-              ))}
+              {employees.map((emp) => {
+                const managedBranch = managedBranchMap[emp.id];
+                return (
+                  <EmployeeCard
+                    key={emp.id}
+                    employee={emp}
+                    selected={emp.id === selectedEmpId}
+                    branchLabel={managedBranch ? `📍 ${managedBranch.name} (${managedBranch.city})` : undefined}
+                    onSelect={() => setSelectedEmpId(emp.id === selectedEmpId ? null : emp.id)}
+                  />
+                );
+              })}
             </StaffGrid>
           )}
 

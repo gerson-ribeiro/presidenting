@@ -62,6 +62,7 @@ const mockCompany: CompanyState = {
   activeResearchId: null,
   totalRoyaltiesEarned: 0,
   lastSatisfactionSurvey: null,
+  branches: [],
   physicalUnits: [
     {
       id: 'unit-1',

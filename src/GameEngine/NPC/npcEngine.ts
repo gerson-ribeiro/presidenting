@@ -87,6 +87,21 @@ export const processHourlyNPCs = (dispatch: AppDispatch, state: RootState) => {
       return;
     }
 
+    // Se o colaborador gerencia uma filial regional, atua fora da Sede (sem penalidade de mesa na Sede)
+    const managedBranch = (company.branches || []).find((b) => b.managerEmployeeId === emp.id);
+    if (managedBranch) {
+      if (emp.status !== 'working' || !emp.currentThought.includes(managedBranch.city)) {
+        dispatch(
+          updateEmployeeStatus({
+            employeeId: emp.id,
+            status: 'working',
+            thought: `Liderando a ${managedBranch.name} (${managedBranch.city}/${managedBranch.state})!`,
+          })
+        );
+      }
+      return;
+    }
+
     // Se o colaborador está atrasado no expediente
     if (emp.status === 'late') {
       if (hour >= 10) {

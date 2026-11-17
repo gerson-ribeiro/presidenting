@@ -25,6 +25,8 @@ import { SatisfactionSurveyModal } from '@/UI/Components/organisms/SatisfactionS
 import { QuestLog } from '@/UI/Components/organisms/QuestLog';
 import { PresidentCabinet } from '@/UI/Components/organisms/PresidentCabinet';
 import { MarketingHub } from '@/UI/Components/organisms/MarketingHub';
+import { OfficeUnitSwitcher } from '@/UI/Components/molecules/OfficeUnitSwitcher';
+import { BranchManagementHub } from '@/UI/Components/organisms/BranchManagementHub';
 
 export const CompanyScreenTemplate: React.FC = () => {
   const {
@@ -114,6 +116,18 @@ export const CompanyScreenTemplate: React.FC = () => {
     handleMergeCompetitor,
     handleLiquidateCompetitor,
     handleBuyEspionageReport,
+    officeUnitView,
+    setOfficeUnitView,
+    branches,
+    maxBranchesAllowed,
+    branchesDailyFixedCost,
+    salesDemandBonusPct,
+    managedBranchMap,
+    eligibleManagers,
+    handleOpenBranch,
+    handleSetBranchFocus,
+    handleAssignBranchManager,
+    handleCloseBranch,
   } = useCompanyScreen();
 
   const { isFullscreen, toggleFullscreen } = useFullscreen();
@@ -150,15 +164,41 @@ export const CompanyScreenTemplate: React.FC = () => {
       <MainContent>
         {/* Telas / Abas Ativas */}
         {game.activeTab === 'office' && (
-          <OfficeSimulationView
-            company={company}
-            employees={employee.employees}
-            currentHour={game.time.hour}
-            onSelectEmployee={handleOpenEmployeeModal}
-            onBuyWorkstation={handleBuyDesk}
-            onRepairWorkstation={handleRepairDesk}
-            onOpenRenovations={handleOpenRenovations}
-          />
+          <>
+            <OfficeUnitSwitcher
+              activeView={officeUnitView}
+              onChangeView={setOfficeUnitView}
+              branchesCount={branches.length}
+              maxBranchesAllowed={maxBranchesAllowed}
+              hasCrisisBranch={branches.some((b) => b.status === 'crisis')}
+              companyLevel={company.level}
+            />
+            {officeUnitView === 'hq' ? (
+              <OfficeSimulationView
+                company={company}
+                employees={employee.employees}
+                currentHour={game.time.hour}
+                onSelectEmployee={handleOpenEmployeeModal}
+                onBuyWorkstation={handleBuyDesk}
+                onRepairWorkstation={handleRepairDesk}
+                onOpenRenovations={handleOpenRenovations}
+              />
+            ) : (
+              <BranchManagementHub
+                branches={branches}
+                companyLevel={company.level}
+                cash={finance.cash}
+                maxBranchesAllowed={maxBranchesAllowed}
+                salesDemandBonusPct={salesDemandBonusPct}
+                eligibleManagers={eligibleManagers}
+                allEmployees={employee.employees}
+                onOpenBranch={handleOpenBranch}
+                onChangeFocus={handleSetBranchFocus}
+                onAssignManager={handleAssignBranchManager}
+                onCloseBranch={handleCloseBranch}
+              />
+            )}
+          </>
         )}
 
         {game.activeTab === 'finance' && (
@@ -173,6 +213,7 @@ export const CompanyScreenTemplate: React.FC = () => {
             itSupportService={company.itSupportService}
             itSupportOptionId={company.itSupportOptionId}
             taxRate={game.taxRate}
+            branchesDailyFixedCost={branchesDailyFixedCost}
             onPayOffLoanChunk={handlePayOffLoanChunk}
             onSetITSupportService={handleSetITSupportService}
             onSelectITOption={handleSetITSupportOption}
@@ -202,6 +243,7 @@ export const CompanyScreenTemplate: React.FC = () => {
             onReplenishCandidates={handleReplenishCandidates}
             lastSurveyAverageRating={company.lastSatisfactionSurvey?.averageRating}
             onOpenSatisfactionSurvey={handleOpenSatisfactionSurvey}
+            managedBranchMap={managedBranchMap}
           />
         )}
 
@@ -386,6 +428,9 @@ export const CompanyScreenTemplate: React.FC = () => {
         onGiveFeedback={handleGiveFeedback}
         onPromote={handlePromote}
         onFire={handleFire}
+        branches={branches}
+        managedBranch={selectedEmployeeForModal ? (managedBranchMap[selectedEmployeeForModal.id] || null) : null}
+        onAssignBranchManager={handleAssignBranchManager}
       />
 
       <CourtHearingModal

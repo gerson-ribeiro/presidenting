@@ -10,6 +10,8 @@ import {
   tickMarketingDay,
   updateQuestProgress,
   addPatentRoyaltiesEarned,
+  advancePatentResearchDay,
+  settleBranchesDay,
 } from '@/Core/Redux/slices/companySlice';
 import { addNotification } from '@/Core/Redux/slices/gameSlice';
 import { updateEmployeeMorale, applyTeamWideEffects } from '@/Core/Redux/slices/employeeSlice';
@@ -18,7 +20,14 @@ import { formatCurrency } from '@/Shared/Utils/formatters';
 import { OUTSOURCED_CLEANING_MONTHLY_COST } from '@/Shared/Constants/officeCatalog';
 import { IT_SERVICE_CATALOG } from '@/Shared/Constants/itServiceCatalog';
 import { getTodayRealDateString } from '@/Shared/Constants/questsCatalog';
-import type { EmployeeDayRecord, EmployeeSaleRecord, CompetitorCompany } from '@/Shared/Types';
+import { BRANCH_FOCUS_METADATA } from '@/Shared/Constants/branchCatalog';
+import {
+  calculateBranchDailyPerformance,
+  calculateBranchesSalesDemandMultiplier,
+  getRegionById,
+  type BranchDailyPerformanceResult,
+} from '@/GameEngine/Branches/branchEngine';
+import type { BranchDayRecord, EmployeeDayRecord, EmployeeSaleRecord, CompetitorCompany } from '@/Shared/Types';
 
 export const CORPORATE_CLIENTS: string[] = [
   'Farmácias Pague Menos Pixel',
@@ -69,8 +78,9 @@ export const recordIndividualSale = (employeeId: string, sale: EmployeeSaleRecor
 };
 
 export const buildEmployeeDayRecords = (state: RootState): EmployeeDayRecord[] => {
-  const { employee, market } = state;
+  const { employee, market, company } = state;
   const activeConsulting = market?.activeConsulting || [];
+  const branches = company?.branches || [];
 
   return employee.employees.map((emp) => {
     const record = dailyEmployeeAttributions[emp.id] || {
@@ -84,9 +94,12 @@ export const buildEmployeeDayRecords = (state: RootState): EmployeeDayRecord[] =
       (c) => c.assignedEmployeeId === emp.id
     );
     const consultingRevenue = consultingContract ? consultingContract.dailyPayment : 0;
+    const managedBranch = branches.find((b) => b.managerEmployeeId === emp.id);
 
     let activitySummary = '';
-    if (consultingContract) {
+    if (managedBranch) {
+      activitySummary = `Gerenciando a unidade ${managedBranch.name} (${managedBranch.city}/${managedBranch.state}) no foco ${BRANCH_FOCUS_METADATA[managedBranch.focus].shortLabel}.`;
+    } else if (consultingContract) {
       activitySummary = `Alocado(a) em consultoria corporativa na ${consultingContract.companyName} (${formatCurrency(consultingRevenue)}/dia).`;
     } else if (emp.status === 'incident') {
       activitySummary = 'Envolvido(a) em incidente/conflito no escritório durante o expediente.';
@@ -121,6 +134,142 @@ export const buildEmployeeDayRecords = (state: RootState): EmployeeDayRecord[] =
       consultingRevenue,
       activitySummary,
       dailySalary: Math.round(emp.salary / 22),
+    };
+  });
+};
+
+export const hasBranchesSettledToday = (state: RootState, day: number): boolean => {
+  const branches = state.company.branches || [];
+  if (branches.length === 0) return true;
+  return branches.every((b) => b.lastSettledDay === day);
+};
+
+export const processEndOfDayBranches = (
+  dispatch: AppDispatch,
+  state: RootState,
+  rng: () => number = Math.random
+): void => {
+  const { company, employee, game, market } = state;
+  const branches = company.branches || [];
+  const { day, month, hour } = game.time;
+
+  const unsettled = branches.filter((b) => b.lastSettledDay !== day);
+  if (unsettled.length === 0) return;
+
+  const results: BranchDailyPerformanceResult[] = [];
+  let availableRawMaterials = company.rawMaterials || 0;
+
+  unsettled.forEach((branch) => {
+    const region = getRegionById(branch.regionId);
+    if (!region) return;
+
+    const manager = branch.managerEmployeeId
+      ? employee.employees.find((e) => e.id === branch.managerEmployeeId) ?? null
+      : null;
+
+    const res = calculateBranchDailyPerformance({
+      branch,
+      region,
+      manager,
+      activeMacroShock: market?.activeMacroShock,
+      unlockedPresidentSkills: company.unlockedPresidentSkills,
+      rng,
+    });
+
+    results.push(res);
+
+    if (res.revenue > 0) {
+      dispatch(
+        addRevenue({
+          amount: res.revenue,
+          category: 'vendas',
+          description: `[Filial ${branch.city}] Receita Operacional (${BRANCH_FOCUS_METADATA[branch.focus].shortLabel})`,
+          day,
+          month,
+        })
+      );
+    }
+
+    if (res.fixedCost > 0) {
+      dispatch(
+        addExpense({
+          amount: res.fixedCost,
+          category: 'aluguel',
+          description: `[Filial ${branch.city}] Aluguel & Custo Fixo Diário`,
+          day,
+          month,
+        })
+      );
+    }
+
+    if (res.incidentCost > 0 && res.incidentSummary) {
+      dispatch(
+        addExpense({
+          amount: res.incidentCost,
+          category: 'outros',
+          description: `[Filial ${branch.city}] Incidente Operacional: ${res.incidentSummary}`,
+          day,
+          month,
+        })
+      );
+      dispatch(
+        addNotification({
+          time: { day, hour },
+          title: `⚠️ Caos na ${branch.name}`,
+          message: `${res.incidentSummary} Prejuízo extraordinário de ${formatCurrency(res.incidentCost)}.`,
+          type: 'danger',
+        })
+      );
+    }
+
+    if (branch.focus === 'producao' && res.extraProductionUnits > 0 && company.products.length > 0 && availableRawMaterials > 0) {
+      const targetProduct = company.products[0];
+      const unitsToProduce = Math.min(res.extraProductionUnits, availableRawMaterials);
+      if (unitsToProduce > 0) {
+        availableRawMaterials -= unitsToProduce;
+        dispatch(consumeRawMaterials({ units: unitsToProduce }));
+        dispatch(produceStock({ productId: targetProduct.id, quantity: unitsToProduce }));
+      }
+    }
+
+    if (branch.focus === 'pd_suporte' && res.pdResearchBoost > 0) {
+      if (company.activeResearchId) {
+        dispatch(advancePatentResearchDay());
+      } else if ((branch.daysOpen + 1) % 3 === 0) {
+        dispatch(updateReputation(1));
+      }
+    }
+  });
+
+  if (results.length > 0) {
+    dispatch(settleBranchesDay({ day, results }));
+  }
+};
+
+export const buildBranchDayRecords = (state: RootState): BranchDayRecord[] => {
+  const { company, employee } = state;
+  const branches = company.branches || [];
+  return branches.map((branch) => {
+    const manager = branch.managerEmployeeId
+      ? employee.employees.find((e) => e.id === branch.managerEmployeeId)
+      : null;
+    const fixedCost = branch.dailyFixedCost;
+    const incidentCost = Math.max(0, branch.lastDayExpense - fixedCost);
+    return {
+      branchId: branch.id,
+      branchName: branch.name,
+      city: branch.city,
+      state: branch.state,
+      focus: branch.focus,
+      managerName: manager ? manager.name : null,
+      revenue: branch.lastDayRevenue,
+      fixedCost,
+      incidentCost,
+      netProfit: branch.lastDayProfit,
+      efficiencyPct: branch.lastDayEfficiency,
+      chaosLevel: branch.chaosLevel,
+      status: branch.status,
+      incidentSummary: branch.lastIncidentSummary,
     };
   });
 };
@@ -250,9 +399,16 @@ export const processHourlyEconomy = (dispatch: AppDispatch, state: RootState) =>
     ? activeShock.effects.productionMultiplier
     : 1.0;
 
-  // 1. Simulação de Produção por colaboradores de Produção / Tecnologia
+  const branchManagerIds = new Set(
+    (company.branches || []).map((b) => b.managerEmployeeId).filter((id): id is string => Boolean(id))
+  );
+
+  // 1. Simulação de Produção por colaboradores de Produção / Tecnologia (Sede)
   const productionWorkers = employee.employees.filter(
-    (e) => (e.department === 'Producao' || e.department === 'TI' || e.delegatedRole === 'production_supervisor') && e.status === 'working'
+    (e) =>
+      !branchManagerIds.has(e.id) &&
+      (e.department === 'Producao' || e.department === 'TI' || e.delegatedRole === 'production_supervisor') &&
+      e.status === 'working'
   );
 
   if (productionWorkers.length > 0) {
@@ -297,7 +453,10 @@ export const processHourlyEconomy = (dispatch: AppDispatch, state: RootState) =>
   // 2. Simulação de Vendas no Mercado (Horário Comercial)
   if (hour >= 9 && hour <= game.workshift.endHour) {
     const salesWorkers = employee.employees.filter(
-      (e) => (e.department === 'Vendas' || e.delegatedRole === 'pricing_manager') && e.status === 'working'
+      (e) =>
+        !branchManagerIds.has(e.id) &&
+        (e.department === 'Vendas' || e.delegatedRole === 'pricing_manager') &&
+        e.status === 'working'
     );
     const mktBoost = company.activeMarketingCampaign?.salesBoostPercent || 0;
     const oratoriaBoost = company.unlockedPresidentSkills?.includes('skill_oratoria_vendas') ? 20 : 0;
@@ -314,7 +473,14 @@ export const processHourlyEconomy = (dispatch: AppDispatch, state: RootState) =>
       ? activeShock.effects.salesDemandMultiplier
       : 1.0;
     const difficultyMultiplier = (state as any).game?.difficulty === 'musk_must_die' ? 0.6 : 1.0;
-    const salesMultiplier = baseSalesMultiplier * mktMultiplier * mergeMultiplier * shockSalesMultiplier * difficultyMultiplier;
+    const branchSalesMultiplier = calculateBranchesSalesDemandMultiplier(company.branches || []);
+    const salesMultiplier =
+      baseSalesMultiplier *
+      mktMultiplier *
+      mergeMultiplier *
+      shockSalesMultiplier *
+      difficultyMultiplier *
+      branchSalesMultiplier;
 
     company.products.forEach((product) => {
       if (product.stock > 0) {
@@ -366,6 +532,9 @@ export const processHourlyEconomy = (dispatch: AppDispatch, state: RootState) =>
 
     // Pagamento de Diárias, Encargos Tributários e Pró-Labore
     processEndOfDaySalariesAndTaxes(dispatch, state);
+
+    // Fechamento diário das Filiais Regionais (idempotente por dia)
+    processEndOfDayBranches(dispatch, state);
 
     // Recebimento de Honorários de Consultoria Corporativa
     const activeConsulting = (state as any).market?.activeConsulting;

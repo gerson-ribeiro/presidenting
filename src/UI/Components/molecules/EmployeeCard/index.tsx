@@ -17,12 +17,14 @@ import { PixelAvatar } from '@/UI/Components/atom/PixelAvatar';
 export interface EmployeeCardProps {
   employee: Employee;
   selected?: boolean;
+  branchLabel?: string;
   onSelect?: () => void;
 }
 
 export const EmployeeCard: React.FC<EmployeeCardProps> = ({
   employee,
   selected,
+  branchLabel,
   onSelect,
 }) => {
   const badge = getStatusBadge(employee.status);
@@ -35,6 +37,11 @@ export const EmployeeCard: React.FC<EmployeeCardProps> = ({
           <div>
             <NameText>{employee.name}</NameText>
             <RoleText>{getRoleTitle(employee.role)} ({employee.department})</RoleText>
+            {branchLabel && (
+              <div className="font-screen text-xs text-amber-300 mt-0.5">
+                {branchLabel}
+              </div>
+            )}
           </div>
         </div>
         <PixelBadge>{badge.label}</PixelBadge>

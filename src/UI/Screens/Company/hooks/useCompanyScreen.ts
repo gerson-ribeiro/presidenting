@@ -1,5 +1,7 @@
 import { useCallback, useState, useMemo, useEffect } from 'react';
+import { useStore } from 'react-redux';
 import { useAppDispatch, useAppSelector } from '@/Core/Hooks/useRedux';
+import type { RootState } from '@/Core/Redux/store';
 import {
   setSpeed,
   setActiveTab,
@@ -113,7 +115,12 @@ import {
   closeNewspaperModal,
 } from '@/Core/Redux/slices/marketSlice';
 import { createInitialMarketState, generateCorporateEspionageReport } from '@/GameEngine/Market/marketEngine';
-import { buildEmployeeDayRecords } from '@/GameEngine/Economy/financialEngine';
+import {
+  buildEmployeeDayRecords,
+  buildBranchDayRecords,
+  processEndOfDayBranches,
+} from '@/GameEngine/Economy/financialEngine';
+import { useBranchManagement } from './useBranchManagement';
 import { GameStorage } from '@/GameEngine/GameStorage';
 import { store } from '@/Core/Redux/store';
 import { useGameLoop } from '@/GameEngine/Loop/gameLoop';
@@ -147,6 +154,7 @@ import confetti from 'canvas-confetti';
 
 export const useCompanyScreen = () => {
   const dispatch = useAppDispatch();
+  const reduxStore = useStore<RootState>();
   const game = useAppSelector((state) => state.game);
   const company = useAppSelector((state) => state.company);
   const finance = useAppSelector((state) => state.finance);
@@ -171,6 +179,8 @@ export const useCompanyScreen = () => {
       console.error('Falha ao persistir estado do jogo:', e);
     }
   }, []);
+
+  const branchManagement = useBranchManagement(persistGame);
 
   const handleSetSpeed = useCallback((newSpeed: GameSpeed) => {
     dispatch(setSpeed(newSpeed));
@@ -1475,22 +1485,24 @@ export const useCompanyScreen = () => {
   }, [dispatch, game.time]);
 
   const handleEndDay = useCallback(() => {
-    const grossRevenue = finance.todayRevenue;
-    const operatingExpenses = finance.todayExpenses;
+    processEndOfDayBranches(dispatch, reduxStore.getState());
+    const freshState = reduxStore.getState();
+    const grossRevenue = freshState.finance.todayRevenue;
+    const operatingExpenses = freshState.finance.todayExpenses;
     const netProfit = grossRevenue - operatingExpenses;
-    const totalSold = company.products.reduce((acc, p) => acc + p.soldTotal, 0);
+    const totalSold = freshState.company.products.reduce((acc, p) => acc + p.soldTotal, 0);
     const totalMorale =
-      employee.employees.length > 0
+      freshState.employee.employees.length > 0
         ? Math.round(
-            employee.employees.reduce((acc, e) => acc + e.morale, 0) /
-              employee.employees.length
+            freshState.employee.employees.reduce((acc, e) => acc + e.morale, 0) /
+              freshState.employee.employees.length
           )
         : 0;
-    const incidents = employee.employees.filter((e) => e.status === 'incident').length;
+    const incidents = freshState.employee.employees.filter((e) => e.status === 'incident').length;
 
     const recapData: DayRecapData = {
-      day: game.time.day,
-      month: game.time.month,
+      day: freshState.game.time.day,
+      month: freshState.game.time.month,
       grossRevenue,
       operatingExpenses,
       netProfit,
@@ -1501,14 +1513,15 @@ export const useCompanyScreen = () => {
         netProfit >= 0
           ? 'Expediente encerrado pelo Presidente com lucro operacional!'
           : 'Expediente encerrado pelo Presidente. Saldo diário com despesas elevadas.',
-      employeeRecords: buildEmployeeDayRecords(store.getState()),
-      commercialInquiries: market.commercialInquiries || [],
+      employeeRecords: buildEmployeeDayRecords(freshState),
+      commercialInquiries: freshState.market.commercialInquiries || [],
+      branchRecords: buildBranchDayRecords(freshState),
     };
 
     dispatch(clearEmployeesAtEndOfDay());
     dispatch(endDay(recapData));
     persistGame();
-  }, [dispatch, finance.todayRevenue, finance.todayExpenses, company.products, employee.employees, game.time, market.commercialInquiries, persistGame]);
+  }, [dispatch, reduxStore, persistGame]);
 
   const handleAdvanceToNextDay = useCallback(() => {
     dispatch(advanceToNextDay());
@@ -2339,5 +2352,6 @@ export const useCompanyScreen = () => {
     handleMergeCompetitor,
     handleLiquidateCompetitor,
     handleBuyEspionageReport,
+    ...branchManagement,
   };
 };

@@ -742,6 +742,15 @@ export const employeeSlice = createSlice({
     resetEmployeeState: () => {
       return initialState;
     },
+    setEmployeeWorkstation: (
+      state,
+      action: PayloadAction<{ employeeId: string; workstationId: string | null }>
+    ) => {
+      const emp = state.employees.find((e) => e.id === action.payload.employeeId);
+      if (emp) {
+        emp.workstationId = action.payload.workstationId;
+      }
+    },
     loadEmployeeState: (_state, action: PayloadAction<EmployeeState>) => {
       return {
         ...action.payload,
@@ -797,6 +806,7 @@ export const {
   giveEmployeeFeedback,
   resetEmployeeState,
   loadEmployeeState,
+  setEmployeeWorkstation,
 } = employeeSlice.actions;
 
 export default employeeSlice.reducer;

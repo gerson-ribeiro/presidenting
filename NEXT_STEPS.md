@@ -1,8 +1,8 @@
 # 📋 Presidenting - Próximos Passos & Backlog de Desenvolvimento
 
 > **Data de Atualização:** 17/11/2026
-> **Status Atual:** MVP Fase 1 + Gestão Predial + Mercado/Bolsa/M&A + Jurídico TRT + Pesquisa de Clima + P&D/Patentes + Choques Macro + Áudio Chiptune + UX/Balanceamento 002 + Motor Social MVP.  
-> **Qualidade:** 21 suítes Vitest (`flow-1` a `flow-26`) • 29 testes visuais Playwright • 0 erros de lint (`oxlint`) • 0 erros de TypeScript (`npm run build`). Validações devem ser executadas sequencialmente para evitar contenção de recursos entre processos.
+> **Status Atual:** MVP Fase 1 + Gestão Predial + Mercado/Bolsa/M&A + Jurídico TRT + Pesquisa de Clima + P&D/Patentes + Choques Macro + Áudio Chiptune + UX/Balanceamento 002 + Motor Social MVP + Expansão Multi-Unidade (Filiais Regionais).  
+> **Qualidade:** 25 suítes Vitest (180 testes) • 29 testes visuais Playwright • 0 erros de lint (`oxlint`) • 0 erros de TypeScript (`npm run build`). Validações devem ser executadas sequencialmente para evitar contenção de recursos entre processos.
 
 ---
 
@@ -64,8 +64,8 @@
   - Ajuizamento de ações trabalhistas, escolha de advogado e simulação de audiência com Juiz IA, propostas de acordo e sentença.
 
 ### 📌 Prioridade 3: Expansão Multi-Unidade (Criação de Novas Filiais) & Frota Corporativa
-- [ ] **Criação de Novas Filiais:**
-  - Abertura de filiais regionais com gestão de imóveis, contratação de gerentes locais e consolidação financeira.
+- [x] **Criação de Novas Filiais (`003-branch-offices`):**
+  - Abertura de filiais regionais (6 cidades) com gestão de foco (`Produção`, `Vendas`, `P&D/Suporte`), alocação/recolhimento de gerente, dinâmica de caos e fechamento diário idempotente integrado ao `DayRecapModal`.
 - [ ] **Aquisição de Veículos & Custos Automotivos:**
   - Compra de carros populares / furgões para vendas e logística, carro executivo para o Presidente, combustível, seguro e IPVA.
 

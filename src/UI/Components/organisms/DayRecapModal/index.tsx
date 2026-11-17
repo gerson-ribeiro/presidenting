@@ -27,7 +27,9 @@ import {
   XCircle,
   Building,
   ShieldAlert,
+  Map,
 } from 'lucide-react';
+import { BRANCH_FOCUS_METADATA } from '@/Shared/Constants/branchCatalog';
 
 export interface DayRecapModalProps {
   isOpen: boolean;
@@ -50,13 +52,15 @@ export const DayRecapModal: React.FC<DayRecapModalProps> = ({
   onAcceptInquiry,
   onRejectInquiry,
 }) => {
-  const [tab, setTab] = useState<'balanco' | 'equipe' | 'sondagens'>('balanco');
+  const [tab, setTab] = useState<'balanco' | 'equipe' | 'sondagens' | 'filiais'>('balanco');
 
   if (!isOpen || !recapData) return null;
 
   const isProfit = recapData.netProfit >= 0;
   const inquiries = recapData.commercialInquiries || [];
   const employees = recapData.employeeRecords || [];
+  const branchRecords = recapData.branchRecords || [];
+  const branchesNetProfit = branchRecords.reduce((acc, b) => acc + b.netProfit, 0);
 
   return (
     <PixelModal
@@ -117,6 +121,18 @@ export const DayRecapModal: React.FC<DayRecapModalProps> = ({
           >
             <Briefcase size={14} /> Sondagens Comerciais ({inquiries.length})
           </button>
+          {branchRecords.length > 0 && (
+            <button
+              onClick={() => setTab('filiais')}
+              className={`font-pixel text-xs px-3 py-1.5 border-2 transition-colors flex items-center gap-1.5 ${
+                tab === 'filiais'
+                  ? 'bg-sky-700 text-white border-sky-400'
+                  : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+              }`}
+            >
+              <Map size={14} /> Filiais ({branchRecords.length})
+            </button>
+          )}
         </div>
 
         {/* CONTEÚDO DA ABA 1: BALANÇO GERAL */}
@@ -198,6 +214,24 @@ export const DayRecapModal: React.FC<DayRecapModalProps> = ({
                 </span>
               </StatCard>
             </StatGrid>
+
+            {branchRecords.length > 0 && (
+              <RecapEventBox>
+                <span className="text-xl">🗺️</span>
+                <div>
+                  <h5 className="font-pixel text-[10px] text-sky-400 uppercase">
+                    Resultado das Filiais ({branchRecords.length} unidades):
+                  </h5>
+                  <p className="font-screen text-xs text-slate-300 mt-0.5">
+                    Resultado líquido consolidado:{' '}
+                    <span className={branchesNetProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                      {branchesNetProfit >= 0 ? '+' : ''}
+                      {formatCurrency(branchesNetProfit)}
+                    </span>
+                  </p>
+                </div>
+              </RecapEventBox>
+            )}
 
             {recapData.notableEvent && (
               <RecapEventBox>
@@ -387,6 +421,48 @@ export const DayRecapModal: React.FC<DayRecapModalProps> = ({
                 );
               })
             )}
+          </div>
+        )}
+
+        {/* CONTEÚDO DA ABA 4: FILIAIS REGIONAIS */}
+        {tab === 'filiais' && (
+          <div className="flex flex-col gap-3 max-h-[360px] overflow-y-auto pr-1">
+            {branchRecords.map((br) => (
+              <EmployeeRecordCard key={br.branchId}>
+                <div className="flex justify-between items-start gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-pixel text-xs text-sky-300">
+                        {BRANCH_FOCUS_METADATA[br.focus].icon} {br.branchName}
+                      </span>
+                      <PixelBadge variant={br.status === 'crisis' ? 'danger' : 'success'}>
+                        {br.status === 'crisis' ? 'CRISE' : 'ATIVA'}
+                      </PixelBadge>
+                    </div>
+                    <div className="font-screen text-xs text-slate-400 mt-0.5">
+                      {br.city}/{br.state} • Foco: {BRANCH_FOCUS_METADATA[br.focus].shortLabel} •{' '}
+                      {br.managerName ? `Gerente: ${br.managerName}` : 'Sem Gerente Local'} •{' '}
+                      Eficiência: {br.efficiencyPct}%
+                    </div>
+                  </div>
+                  <div className="text-right font-pixel text-xs">
+                    <span className={br.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                      {br.netProfit >= 0 ? '+' : ''}
+                      {formatCurrency(br.netProfit)}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-3 font-screen text-xs text-slate-300 mt-1.5">
+                  <span>Receita: +{formatCurrency(br.revenue)}</span>
+                  <span>Fixo: -{formatCurrency(br.fixedCost)}</span>
+                  {br.incidentCost > 0 && (
+                    <span className="text-rose-400">
+                      Incidente: -{formatCurrency(br.incidentCost)} ({br.incidentSummary})
+                    </span>
+                  )}
+                </div>
+              </EmployeeRecordCard>
+            ))}
           </div>
         )}
 

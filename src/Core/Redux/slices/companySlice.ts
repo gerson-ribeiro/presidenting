@@ -19,7 +19,11 @@ import type {
   ActiveMarketingCampaign,
   PatentTech,
   SatisfactionSurveyReport,
+  BranchOffice,
+  BranchOperationalFocus,
 } from '@/Shared/Types';
+import type { BranchDailyPerformanceResult } from '@/GameEngine/Branches/branchEngine';
+import { fireEmployee, triggerIndirectTerminationLawsuit } from './employeeSlice';
 import {
   INITIAL_MILESTONE_QUESTS,
   generateDailyQuestsForRealDate,
@@ -62,6 +66,7 @@ export interface CompanyState {
   activeResearchId: string | null;
   totalRoyaltiesEarned: number;
   lastSatisfactionSurvey: SatisfactionSurveyReport | null;
+  branches: BranchOffice[];
 }
 
 const defaultOffice: OfficeBuildingOption = {
@@ -233,6 +238,7 @@ const initialState: CompanyState = {
   activeResearchId: null,
   totalRoyaltiesEarned: 0,
   lastSatisfactionSurvey: null,
+  branches: [],
 };
 
 export const companySlice = createSlice({
@@ -276,6 +282,7 @@ export const companySlice = createSlice({
       state.activeMarketingCampaign = null;
       state.marketingDelegatedLeaderId = null;
       state.reputation = action.payload.officeBuilding.prestigeLevel * 25;
+      state.branches = [];
       state.condoFee = action.payload.officeBuilding.condoFee ?? 0;
       state.cleanlinessLevel = 100;
       state.cleaningServiceType = 'none';
@@ -682,6 +689,7 @@ export const companySlice = createSlice({
           ...initialState.president,
           ...action.payload.president,
         },
+        branches: Array.isArray(action.payload.branches) ? action.payload.branches : [],
       };
     },
     startPatentResearch: (state, action: PayloadAction<{ patentId: string }>) => {
@@ -733,6 +741,84 @@ export const companySlice = createSlice({
         }
       }
     },
+    openBranch: (state, action: PayloadAction<BranchOffice>) => {
+      if (!Array.isArray(state.branches)) {
+        state.branches = [];
+      }
+      if (!state.branches.some((b) => b.regionId === action.payload.regionId)) {
+        state.branches.push(action.payload);
+      }
+    },
+    closeBranch: (state, action: PayloadAction<{ branchId: string }>) => {
+      state.branches = (state.branches || []).filter((b) => b.id !== action.payload.branchId);
+    },
+    setBranchFocus: (
+      state,
+      action: PayloadAction<{ branchId: string; focus: BranchOperationalFocus }>
+    ) => {
+      const branch = (state.branches || []).find((b) => b.id === action.payload.branchId);
+      if (branch) {
+        branch.focus = action.payload.focus;
+      }
+    },
+    assignBranchManager: (
+      state,
+      action: PayloadAction<{ branchId: string; employeeId: string | null }>
+    ) => {
+      const { branchId, employeeId } = action.payload;
+      if (!Array.isArray(state.branches)) return;
+      if (employeeId !== null) {
+        state.branches.forEach((b) => {
+          if (b.id !== branchId && b.managerEmployeeId === employeeId) {
+            b.managerEmployeeId = null;
+          }
+        });
+      }
+      const target = state.branches.find((b) => b.id === branchId);
+      if (target) {
+        target.managerEmployeeId = employeeId;
+      }
+    },
+    settleBranchesDay: (
+      state,
+      action: PayloadAction<{ day: number; results: BranchDailyPerformanceResult[] }>
+    ) => {
+      const { day, results } = action.payload;
+      if (!Array.isArray(state.branches)) return;
+      results.forEach((res) => {
+        const branch = state.branches.find((b) => b.id === res.branchId);
+        if (!branch || branch.lastSettledDay === day) return;
+        branch.lastDayRevenue = res.revenue;
+        branch.lastDayExpense = res.fixedCost + res.incidentCost;
+        branch.lastDayProfit = res.netProfit;
+        branch.lastDayEfficiency = res.efficiencyPct;
+        branch.health = res.nextHealth;
+        branch.morale = res.nextMorale;
+        branch.chaosLevel = res.nextChaosLevel;
+        branch.status = res.nextStatus;
+        branch.daysOpen += 1;
+        branch.lastSettledDay = day;
+        if (res.incidentSummary) {
+          branch.lastIncidentSummary = res.incidentSummary;
+        }
+      });
+    },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(fireEmployee, (state, action) => {
+      (state.branches || []).forEach((b) => {
+        if (b.managerEmployeeId === action.payload.employeeId) {
+          b.managerEmployeeId = null;
+        }
+      });
+    });
+    builder.addCase(triggerIndirectTerminationLawsuit, (state, action) => {
+      (state.branches || []).forEach((b) => {
+        if (b.managerEmployeeId === action.payload.employeeId) {
+          b.managerEmployeeId = null;
+        }
+      });
+    });
   },
 });
 
@@ -790,6 +876,11 @@ export const {
   setSatisfactionSurvey,
   retaliateSurveyResponse,
   punishSurveyResponse,
+  openBranch,
+  closeBranch,
+  setBranchFocus,
+  assignBranchManager,
+  settleBranchesDay,
 } = companySlice.actions;
 
 export default companySlice.reducer;
